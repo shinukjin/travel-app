@@ -1,12 +1,8 @@
 <template>
   <section>
     <div class="page-head">
-      <div>
-        <p class="crumb">관리자</p>
-        <h2>접속 로그</h2>
-        <p class="lead">가입·로그인·앱 실행 기록입니다. 접속 IP는 서버가 받은 요청 정보 기준이며, 없을 수도 있어요.</p>
-      </div>
-      <button type="button" class="ghost" :disabled="loading" @click="load">새로고침</button>
+      <span class="muted">가입·로그인·앱 실행 기록 (접속 IP는 서버 요청 정보 기준)</span>
+      <button type="button" class="ghost sm" :disabled="loading" @click="load">새로고침</button>
     </div>
 
     <p v-if="error" class="login-error">{{ error }}</p>

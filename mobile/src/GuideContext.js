@@ -40,6 +40,8 @@ export function GuideProvider({ children }) {
       if (prev && cached.trips.some((t) => t.id === prev)) return prev;
       return sortTripsForHome(cached.trips)[0]?.id ?? null;
     });
+    // 저장해 둔 여행이 있으면 바로 시작한다. 서버 갱신은 뒤에서 이어진다 (신호가 약한 곳에서 시작 화면에 멈추지 않게)
+    if (cached.trips.length > 0) setLoading(false);
     try {
       const fresh = await refreshGuideCache();
       setData({ ...fresh, packing: fresh.packing || {} });
@@ -81,10 +83,7 @@ export function GuideProvider({ children }) {
     (tripOrId) => {
       const id = typeof tripOrId === 'object' ? tripOrId?.id : tripOrId;
       if (id) {
-        navigation.navigate('Tabs', {
-          screen: '도구',
-          params: { section: 'settings', editTripId: id }
-        });
+        navigation.navigate('여행 관리', { editTripId: id });
       }
     },
     [navigation]

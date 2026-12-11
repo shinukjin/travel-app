@@ -1,11 +1,7 @@
 <template>
   <section>
     <div class="page-head">
-      <div>
-        <p class="crumb">계정</p>
-        <h2>내 비밀번호 변경</h2>
-        <p class="lead">로그인한 운영자 계정({{ session?.user?.email }})의 비밀번호를 바꿉니다.</p>
-      </div>
+      <span class="muted">로그인한 운영자 계정의 비밀번호를 변경합니다.</span>
     </div>
 
     <p v-if="mustChangePassword" class="login-warn">

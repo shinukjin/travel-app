@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../AuthContext';
 import { checkPassword } from '../password';
-import { colors, radius, space } from '../theme';
-import { Icon } from '../ui';
+import { colors, radius, space, type } from '../theme';
+import { Button, Icon } from '../ui';
 
 /**
  * 비밀번호 변경 화면.
@@ -54,9 +54,6 @@ export default function ChangePasswordScreen({ forced = false, onClose, onDone }
         ) : null}
 
         <View style={styles.head}>
-          <View style={styles.lock}>
-            <Icon name="lock-closed" size={26} color={colors.tram} />
-          </View>
           <Text style={styles.title}>{forced ? '새 비밀번호를 정해 주세요' : '비밀번호 변경'}</Text>
           <Text style={styles.sub}>
             {forced
@@ -74,7 +71,8 @@ export default function ChangePasswordScreen({ forced = false, onClose, onDone }
                 value={password}
                 onChangeText={setPassword}
                 placeholder="8자 이상, 영문+숫자"
-                placeholderTextColor={colors.faint}
+                accessibilityLabel="새 비밀번호"
+                placeholderTextColor={colors.sub}
                 secureTextEntry={!show}
                 autoCapitalize="none"
                 textContentType="newPassword"
@@ -82,8 +80,8 @@ export default function ChangePasswordScreen({ forced = false, onClose, onDone }
                 returnKeyType="next"
                 onSubmitEditing={() => confirmRef.current?.focus()}
               />
-              <Pressable onPress={() => setShow((v) => !v)} style={styles.eye} hitSlop={8} accessibilityRole="button" accessibilityLabel={show ? '비밀번호 숨기기' : '비밀번호 보기'}>
-                <Icon name={show ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.muted} />
+              <Pressable onPress={() => setShow((v) => !v)} style={styles.eye} accessibilityRole="button" accessibilityLabel={show ? '비밀번호 숨기기' : '비밀번호 보기'}>
+                <Icon name={show ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.sub} />
               </Pressable>
             </View>
             {policyError ? <Text style={styles.hintError}>{policyError}</Text> : <Text style={styles.hint}>8자 이상 · 영문자와 숫자를 각각 1개 이상</Text>}
@@ -97,7 +95,8 @@ export default function ChangePasswordScreen({ forced = false, onClose, onDone }
               value={confirm}
               onChangeText={setConfirm}
               placeholder="한 번 더 입력"
-              placeholderTextColor={colors.faint}
+              accessibilityLabel="새 비밀번호 확인"
+              placeholderTextColor={colors.sub}
               secureTextEntry={!show}
               autoCapitalize="none"
               textContentType="newPassword"
@@ -109,15 +108,11 @@ export default function ChangePasswordScreen({ forced = false, onClose, onDone }
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
-          <Pressable onPress={submit} disabled={!canSubmit} style={[styles.submit, !canSubmit && styles.submitOff]} accessibilityRole="button">
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>{forced ? '비밀번호 변경하고 시작하기' : '비밀번호 변경'}</Text>}
-          </Pressable>
+          <Button label={busy ? '바꾸는 중…' : forced ? '비밀번호 변경하고 시작하기' : '비밀번호 변경'} onPress={submit} disabled={!canSubmit} />
         </View>
 
         {forced ? (
-          <Pressable onPress={signOut} style={styles.logout} accessibilityRole="button">
-            <Text style={styles.logoutText}>나중에 하기 (로그아웃)</Text>
-          </Pressable>
+          <Button label="나중에 하기 (로그아웃)" variant="text" onPress={signOut} />
         ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
@@ -127,24 +122,18 @@ export default function ChangePasswordScreen({ forced = false, onClose, onDone }
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   body: { flexGrow: 1, paddingHorizontal: space.xl, gap: space.xl },
-  close: { alignSelf: 'flex-end', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -space.sm },
-  head: { alignItems: 'center', gap: space.sm },
-  lock: { width: 64, height: 64, borderRadius: 20, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 24, fontWeight: '800', color: colors.ink, letterSpacing: -0.5, textAlign: 'center' },
-  sub: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 21 },
+  close: { alignSelf: 'flex-end', width: 48, height: 48, alignItems: 'center', justifyContent: 'center', marginRight: -space.md },
+  head: { gap: space.sm },
+  title: { ...type.title },
+  sub: { ...type.meta },
   form: { gap: space.lg },
   field: { gap: 6 },
-  label: { fontSize: 13, fontWeight: '700', color: colors.muted },
-  input: { height: 52, paddingHorizontal: space.md, borderRadius: radius.control, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, fontSize: 16, color: colors.ink },
+  label: { ...type.caption },
+  input: { minHeight: 52, paddingHorizontal: space.md, borderRadius: radius.input, borderWidth: 1, borderColor: colors.control, fontSize: 17, color: colors.ink },
   pwWrap: { justifyContent: 'center' },
-  pwInput: { paddingRight: 48 },
-  eye: { position: 'absolute', right: space.md },
-  hint: { fontSize: 12, color: colors.muted },
-  hintError: { fontSize: 12, fontWeight: '600', color: colors.danger },
-  error: { fontSize: 13, fontWeight: '600', color: colors.danger },
-  submit: { height: 54, borderRadius: radius.control, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  submitOff: { opacity: 0.45 },
-  submitText: { fontSize: 16, fontWeight: '800', color: '#fff' },
-  logout: { alignItems: 'center', paddingVertical: space.md },
-  logoutText: { fontSize: 14, fontWeight: '600', color: colors.muted }
+  pwInput: { paddingRight: 52 },
+  eye: { position: 'absolute', right: 2, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  hint: { ...type.caption },
+  hintError: { fontSize: 13, fontWeight: '600', color: colors.danger },
+  error: { fontSize: 15, fontWeight: '600', color: colors.danger }
 });

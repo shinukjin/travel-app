@@ -1,15 +1,16 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ImageBackground, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../Text';
-import { LinearGradient } from 'expo-linear-gradient';
 import { HighlightVideo } from '../components/HighlightVideo';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { countryLabels } from '../countries';
-import { colors, formatDay, formatRange, radius, space } from '../theme';
-import { Icon, Screen, TripLabel } from '../ui';
+import { EmptyCard, TicketCard } from '../components/TicketCard';
+import { HeadlineHeader } from '../components/HeadlineHeader';
+import { FanArt } from '../components/headerArt';
+import { colors, formatDay, radius, space, type } from '../theme';
+import { ActionBar, Button, Icon, Screen } from '../ui';
 import { useGuide } from '../GuideContext';
 import { storage } from '../storage';
 import { createHighlightVideo } from '../highlight';
@@ -123,61 +124,52 @@ export default function MemoriesScreen({ embed }) {
     }
   }
 
-  const tripMeta = trip ? [countryLabels(trip.country), formatRange(trip.startDate, trip.endDate)].filter(Boolean).join(' · ') : '';
   const current = viewIndex != null ? filtered[viewIndex] : null;
 
   return (
-    <Screen scroll inHub={embed} contentStyle={styles.page}>
-      <TripLabel trip={trip} />
+    <Screen
+      scroll
+      inHub={embed}
+      tabBar={!embed}
+      contentStyle={styles.page}
+      footer={
+        <ActionBar addLabel="촬영" addIcon="camera-outline" onAdd={takePhoto}>
+          <Button label="앨범에서" icon="images-outline" variant="secondary" onPress={pickPhoto} accessibilityLabel="앨범에서 불러오기" />
+        </ActionBar>
+      }
+    >
+      <HeadlineHeader headline={filtered.length ? `사진 ${filtered.length}장을\n담아 뒀어요` : '첫 사진을\n남겨 보세요'} trip={trip}>
+        <FanArt icons={['location', 'image', 'camera']} />
+      </HeadlineHeader>
 
       {coverUri ? (
-        <ImageBackground source={{ uri: coverUri }} imageStyle={styles.coverImage} style={styles.cover}>
-          <LinearGradient colors={['transparent', 'rgba(16,38,63,0.78)']} style={StyleSheet.absoluteFill} />
-          <View style={styles.coverCopy}>
-            <Text style={styles.coverCount}>{filtered.length}장</Text>
-            <Text style={styles.coverMeta} numberOfLines={1}>
-              {tripMeta}
-            </Text>
-          </View>
-        </ImageBackground>
+        <Image source={{ uri: coverUri }} style={styles.coverImage} resizeMode="cover" accessibilityIgnoresInvertColors />
       ) : (
-        <View style={styles.emptyCard}>
-          <View style={styles.emptyIcon}>
-            <Icon name="images-outline" size={24} color={colors.accent} />
-          </View>
-          <Text style={styles.emptyTitle}>첫 사진을 남겨 보세요</Text>
-          <Text style={styles.emptyText}>사진 원본은 이 기기에만 있고, 서버에는 날짜·위치 정보만 저장돼요.</Text>
-        </View>
+        <EmptyCard icon="images-outline" title="아직 사진이 없어요" message="사진 원본은 이 기기에만 있고, 서버에는 날짜·위치 정보만 저장돼요." />
       )}
-
-      <View style={styles.actions}>
-        <Pressable style={[styles.action, styles.actionPrimary]} onPress={takePhoto} accessibilityRole="button" accessibilityLabel="촬영">
-          <Icon name="camera" size={20} color="#fff" />
-          <Text style={styles.actionTextOn}>촬영</Text>
-        </Pressable>
-        <Pressable style={styles.action} onPress={pickPhoto} accessibilityRole="button" accessibilityLabel="앨범에서 불러오기">
-          <Icon name="images-outline" size={20} color={colors.ink} />
-          <Text style={styles.actionText}>앨범에서</Text>
-        </Pressable>
-      </View>
 
       {videoUri ? <HighlightVideo key={videoUri} uri={videoUri} style={styles.video} /> : null}
 
       {groups.map(([day, entries]) => (
-        <View key={day} style={styles.group}>
-          <View style={styles.groupHead}>
-            <Text style={styles.groupTitle}>{formatDay(day)}</Text>
-            <Text style={styles.groupCount}>{entries.length}</Text>
-          </View>
-          <View style={styles.grid}>
-            {entries.map(({ item, index }) => (
-              <Pressable key={item.id} onPress={() => setViewIndex(index)} style={styles.cell} accessibilityRole="imagebutton" accessibilityLabel="사진 크게 보기">
-                <Image source={{ uri: item.localUri }} style={styles.thumb} />
-                {item.syncStatus !== 'synced' ? <View style={styles.pendingDot} /> : null}
-              </Pressable>
-            ))}
-          </View>
-        </View>
+        <TicketCard
+          key={day}
+          top={
+            <View style={styles.groupHead}>
+              <Text style={styles.groupTitle}>{formatDay(day)}</Text>
+              <Text style={styles.groupCount}>{`${entries.length}장`}</Text>
+            </View>
+          }
+          bottom={
+            <View style={styles.grid}>
+              {entries.map(({ item, index }) => (
+                <Pressable key={item.id} onPress={() => setViewIndex(index)} style={styles.cell} accessibilityRole="imagebutton" accessibilityLabel="사진 크게 보기">
+                  <Image source={{ uri: item.localUri }} style={styles.thumb} />
+                  {item.syncStatus !== 'synced' ? <View style={styles.pendingDot} /> : null}
+                </Pressable>
+              ))}
+            </View>
+          }
+        />
       ))}
 
       <Modal visible={current != null} animationType="fade" onRequestClose={() => setViewIndex(null)}>
@@ -185,7 +177,7 @@ export default function MemoriesScreen({ embed }) {
           <View style={styles.viewerTop}>
             <Text style={styles.viewerCount}>{current ? `${viewIndex + 1} / ${filtered.length}` : ''}</Text>
             <Pressable onPress={() => setViewIndex(null)} style={styles.viewerClose} accessibilityRole="button" accessibilityLabel="닫기">
-              <Icon name="close" size={26} color="#fff" />
+              <Icon name="close" size={26} color={colors.onAccent} />
             </Pressable>
           </View>
           <View style={styles.viewerBody}>
@@ -196,18 +188,20 @@ export default function MemoriesScreen({ embed }) {
               onPress={() => setViewIndex((i) => Math.max(0, i - 1))}
               disabled={viewIndex === 0}
               style={[styles.nav, viewIndex === 0 && styles.navOff]}
+              accessibilityRole="button"
               accessibilityLabel="이전 사진"
             >
-              <Icon name="chevron-back" size={24} color="#fff" />
+              <Icon name="chevron-back" size={24} color={colors.onAccent} />
             </Pressable>
             <Text style={styles.viewerDate}>{current ? `${formatDay(String(current.capturedAt).slice(0, 10))} ${String(current.capturedAt).slice(11, 16)}` : ''}</Text>
             <Pressable
               onPress={() => setViewIndex((i) => Math.min(filtered.length - 1, i + 1))}
               disabled={viewIndex === filtered.length - 1}
               style={[styles.nav, viewIndex === filtered.length - 1 && styles.navOff]}
+              accessibilityRole="button"
               accessibilityLabel="다음 사진"
             >
-              <Icon name="chevron-forward" size={24} color="#fff" />
+              <Icon name="chevron-forward" size={24} color={colors.onAccent} />
             </Pressable>
           </View>
         </View>
@@ -218,39 +212,23 @@ export default function MemoriesScreen({ embed }) {
 
 const styles = StyleSheet.create({
   page: { gap: space.lg },
-  cover: { height: 200, borderRadius: radius.sheet, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: colors.navy },
-  coverImage: { resizeMode: 'cover' },
-  coverCopy: { padding: space.lg, gap: 2 },
-  coverCount: { fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.8 },
-  coverMeta: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.8)', maxWidth: '65%' },
-  play: { position: 'absolute', right: space.lg, bottom: space.lg, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, height: 38, borderRadius: radius.pill, backgroundColor: colors.tram },
-  playText: { fontSize: 13, fontWeight: '800', color: colors.navy },
-  emptyCard: { alignItems: 'center', gap: space.sm, padding: space.xl, borderRadius: radius.sheet, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  emptyIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
-  emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.ink },
-  emptyText: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 20 },
-  actions: { flexDirection: 'row', gap: space.sm },
-  action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, height: 52, borderRadius: radius.control, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  actionPrimary: { backgroundColor: colors.accent, borderColor: colors.accent },
-  actionText: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  actionTextOn: { fontSize: 15, fontWeight: '700', color: '#fff' },
-  video: { width: '100%', height: 200, borderRadius: radius.card, backgroundColor: colors.navy, overflow: 'hidden' },
-  group: { gap: space.sm },
-  groupHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
-  groupTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
-  groupCount: { fontSize: 12, fontWeight: '700', color: colors.faint },
+  coverImage: { width: '100%', height: 200, borderRadius: radius.block, backgroundColor: colors.soft },
+  video: { width: '100%', height: 200, borderRadius: radius.block, backgroundColor: colors.ink, overflow: 'hidden' },
+  groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  groupTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
+  groupCount: { ...type.caption },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  cell: { width: '32.4%', aspectRatio: 1, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: colors.surfaceMuted },
+  cell: { width: '32.4%', aspectRatio: 1, borderRadius: radius.input, overflow: 'hidden', backgroundColor: colors.soft },
   thumb: { width: '100%', height: '100%' },
-  pendingDot: { position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.tram },
-  viewer: { flex: 1, backgroundColor: '#000' },
+  pendingDot: { position: 'absolute', top: 6, right: 6, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.next },
+  viewer: { flex: 1, backgroundColor: colors.ink },
   viewerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg },
-  viewerCount: { fontSize: 14, fontWeight: '700', color: 'rgba(255,255,255,0.7)' },
-  viewerClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  viewerCount: { fontSize: 15, fontWeight: '600', color: colors.onAccent },
+  viewerClose: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   viewerBody: { flex: 1, justifyContent: 'center' },
   viewerImage: { width: '100%', height: '100%' },
   viewerBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg },
-  viewerDate: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.8)' },
-  nav: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  viewerDate: { fontSize: 13, fontWeight: '600', color: colors.onAccent },
+  nav: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.onDarkSoft, alignItems: 'center', justifyContent: 'center' },
   navOff: { opacity: 0.3 }
 });

@@ -1,15 +1,11 @@
 <template>
   <section>
     <div class="page-head">
-      <div>
-        <p class="crumb">콘텐츠</p>
-        <h2>관광지 관리</h2>
-        <p class="lead">나라별 관광지와 좌표를 등록해 두면, 사용자는 앱·웹에서 검색해서 일정에 바로 담을 수 있어요.</p>
-      </div>
+      <span class="muted">나라별 관광지·좌표 카탈로그 관리 (앱·웹에서 검색해 일정에 바로 추가)</span>
       <div class="actions">
-        <button type="button" class="ghost" :disabled="busy" @click="exportCsv">CSV 내보내기</button>
-        <button type="button" class="ghost" @click="openImport">CSV 일괄 등록</button>
-        <button type="button" @click="openCreate">관광지 등록</button>
+        <button type="button" class="ghost sm" :disabled="busy" @click="exportCsv">CSV 내보내기</button>
+        <button type="button" class="ghost sm" @click="openImport">CSV 일괄 등록</button>
+        <button type="button" class="sm" @click="openCreate">관광지 등록</button>
       </div>
     </div>
 

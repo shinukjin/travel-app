@@ -10,7 +10,10 @@ const KEYS = {
   media: 'cache.media',
   fxRates: 'cache.fxRates',
   placeInfo: 'cache.placeInfo',
-  emergency: 'cache.emergency'
+  emergency: 'cache.emergency',
+  expenses: 'cache.expenses',
+  // 서버에 없는 이 폰만의 정보라 cache. 가 아니다
+  voucherFiles: 'local.voucherFiles'
 };
 
 async function read(key, fallback) {
@@ -33,6 +36,10 @@ export const storage = {
   setPhrases: (value) => write(KEYS.phrases, value),
   getPacking: () => read(KEYS.packing, {}),
   setPacking: (value) => write(KEYS.packing, value),
+  getVoucherFiles: () => read(KEYS.voucherFiles, {}),
+  setVoucherFiles: (value) => write(KEYS.voucherFiles, value),
+  getExpenses: () => read(KEYS.expenses, []),
+  setExpenses: (value) => write(KEYS.expenses, value),
   getMemos: () => read(KEYS.memos, []),
   setMemos: (value) => write(KEYS.memos, value),
   getMedia: () => read(KEYS.media, []),

@@ -18,6 +18,7 @@ export const api = {
   updatePlace: (id, body) => data.places.update(id, body),
   deletePlace: (id) => data.places.remove(id),
   replaceScheduleItems: (scheduleId, items) => data.schedules.saveItems(scheduleId, items),
+  setDayLocation: (scheduleId, location) => data.schedules.setLocation(scheduleId, location),
   createVoucher: (body) => data.vouchers.create(body),
   createPhrase: (body) => data.phrases.create(body),
   vouchers: (tripId) => data.vouchers.list(tripId),
@@ -33,6 +34,10 @@ export const api = {
   saveMediaLog: (body) => data.mediaLogs.create(body),
   deleteVoucher: (id) => data.vouchers.remove(id),
   deletePhrase: (id) => data.phrases.remove(id),
+  // 지출
+  expenses: (tripId) => data.expenses.list(tripId),
+  saveExpense: (body) => data.expenses.save(body),
+  deleteExpense: (clientId) => data.expenses.removeByClientId(clientId),
   // 공유 링크
   createSharedPlan: (body) => data.sharedPlans.create(body),
   mySharedPlans: () => data.sharedPlans.mine(),

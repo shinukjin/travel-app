@@ -1,7 +1,9 @@
 <template>
-  <template v-if="open">
-    <div class="drawer-backdrop" @click="close"></div>
-    <aside class="drawer wide" role="dialog" aria-label="추천 관광지">
+  <Transition name="backdrop-fade">
+    <div v-if="open" class="drawer-backdrop" @click="close"></div>
+  </Transition>
+  <Transition name="drawer-slide">
+    <aside v-if="open" class="drawer wide" role="dialog" aria-label="추천 관광지">
       <header>
         <h3>추천 관광지 찾기</h3>
         <button type="button" class="ghost sm" @click="close">닫기</button>
@@ -110,7 +112,7 @@
         </div>
       </div>
     </aside>
-  </template>
+  </Transition>
 </template>
 
 <script setup>

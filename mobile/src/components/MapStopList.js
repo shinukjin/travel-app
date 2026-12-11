@@ -1,6 +1,7 @@
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { useLayout } from '../layout';
 import { Text } from '../Text';
-import { colors, formatTime, space } from '../theme';
+import { colors, formatTime, space, type } from '../theme';
 import { Icon, TravelLeg } from '../ui';
 
 /**
@@ -8,9 +9,11 @@ import { Icon, TravelLeg } from '../ui';
  * 지도 핀 번호는 좌표가 있는 장소끼리만 매긴다.
  */
 export function MapStopList({ markers, items, onOpenPlace }) {
+  const { textScale } = useLayout();
   const list = items || markers || [];
   const hasPos = (it) => it.place?.lat != null && it.place?.lng != null;
   let pinNo = 0;
+  if (!list.length) return <Text style={styles.empty}>이 날은 일정이 없어요</Text>;
   return list.map((item, index) => {
     const located = hasPos(item);
     if (located) pinNo += 1;
@@ -28,7 +31,7 @@ export function MapStopList({ markers, items, onOpenPlace }) {
             <View style={[styles.pin, !located && styles.pinOff]}>
               <Text style={styles.pinText}>{located ? pinNo : '–'}</Text>
             </View>
-            <Text style={styles.timeCol}>{formatTime(item.startTime)}</Text>
+            <Text style={[styles.timeCol, { width: 46 * textScale }]}>{formatTime(item.startTime)}</Text>
             <View style={styles.body}>
               <Text style={styles.name} numberOfLines={1}>
                 {item.place?.name}
@@ -51,7 +54,7 @@ export function MapStopList({ markers, items, onOpenPlace }) {
               accessibilityRole="button"
               accessibilityLabel={`${item.place?.name || '장소'} 길찾기`}
             >
-              <Icon name="navigate" size={14} color="white" />
+              <Icon name="navigate" size={22} color={colors.route} />
             </Pressable>
           ) : null}
         </View>
@@ -61,34 +64,28 @@ export function MapStopList({ markers, items, onOpenPlace }) {
 }
 
 const styles = StyleSheet.create({
+  empty: { ...type.meta, paddingVertical: space.md },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    paddingVertical: space.sm
+    paddingVertical: space.xs
   },
-  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },
   pin: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.accent,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.cobalt,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  pinOff: { backgroundColor: colors.faint },
-  pinText: { color: 'white', fontSize: 12, fontWeight: '800' },
-  metaWarn: { color: colors.danger, fontSize: 12, marginTop: 2, fontWeight: '600' },
-  timeCol: { width: 44, fontSize: 13, fontWeight: '700', color: colors.accent },
+  pinOff: { backgroundColor: colors.sub },
+  pinText: { color: colors.onAccent, fontSize: 13, fontWeight: '700' },
+  metaWarn: { color: colors.danger, fontSize: 13, marginTop: 2, fontWeight: '600' },
+  timeCol: { fontSize: 15, fontWeight: '700', color: colors.cobalt },
   body: { flex: 1 },
-  name: { fontWeight: '700', color: colors.ink, fontSize: 15 },
-  meta: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  go: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center'
-  }
+  name: { fontWeight: '600', color: colors.ink, fontSize: 17 },
+  meta: { color: colors.sub, fontSize: 13, marginTop: 2 },
+  go: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }
 });

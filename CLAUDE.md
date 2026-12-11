@@ -12,7 +12,7 @@
 
 | 경로 | 기술 | 기본 포트 | 역할 |
 |------|------|-----------|------|
-| `supabase/` | Postgres SQL | — | 스키마·RLS·트리거 (`0001_init.sql`), 운영자 기능·접속 로그 (`0002_admin.sql`), 사용자 상세·편집 (`0003_admin_users.sql`), 관광지 카탈로그·운영 기록·인사이트 (`0004_catalog_insights.sql`), 비밀번호 관리·IP 정보 (`0005_password_ip.sql`), 장소 현지 이름 (`0006_place_local_name.sql`), DB는 Supabase |
+| `supabase/` | Postgres SQL | — | 스키마·RLS·트리거 (`0001_init.sql`), 운영자 기능·접속 로그 (`0002_admin.sql`), 사용자 상세·편집 (`0003_admin_users.sql`), 관광지 카탈로그·운영 기록·인사이트 (`0004_catalog_insights.sql`), 비밀번호 관리·IP 정보 (`0005_password_ip.sql`), 장소 현지 이름 (`0006_place_local_name.sql`), 공유 링크 (`0007_shared_plans.sql`), 지출 기록 (`0008_expenses.sql`), 날짜별 나라·도시 (`0009_day_location.sql`), DB는 Supabase |
 | `backend/` | Spring Boot 3.3, H2 | 8080 | **더 이상 사용하지 않음** (Supabase 이전 전 구현, 이전 스크립트용으로만 보관) |
 | `web/` | Vue 3 + Vite | 5173 | **사용자 웹**: 여행·일정·장소·티켓·회화·준비물 CRUD, 회원가입·로그인, Vercel 배포 |
 | `admin/` | Vue 3 + Vite | 5174 | **운영 콘솔**(관리자 전용): 가입자·접속 대시보드, 인사이트, 사용자 관리, 접속 로그, 운영 기록, 관광지(좌표) 카탈로그 관리. 가입 없음, Vercel 별도 프로젝트 |

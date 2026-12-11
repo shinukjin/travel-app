@@ -14,12 +14,12 @@ import {
   wrapPortableText
 } from '../planTransfer';
 import { DEFAULT_SHARE_OPTIONS, buildPlanText, copyPlanText, sharePlanText } from '../sharePlan';
-import { colors, formatRange, radius, space } from '../theme';
-import { Icon, TripLabel } from '../ui';
+import { colors, formatRange, radius, space, type } from '../theme';
+import { Button, Icon, SegmentSwitch, TripLabel } from '../ui';
 
 const MODES = [
-  { id: 'export', label: '보내기', icon: 'paper-plane-outline' },
-  { id: 'import', label: '받기', icon: 'download-outline' }
+  { id: 'export', label: '보내기' },
+  { id: 'import', label: '받기' }
 ];
 
 function ToggleRow({ label, hint, value, onChange, last }) {
@@ -30,11 +30,13 @@ function ToggleRow({ label, hint, value, onChange, last }) {
         {hint ? <Text style={styles.toggleHint}>{hint}</Text> : null}
       </View>
       <Switch
+        accessibilityLabel={label}
         value={value}
         onValueChange={onChange}
-        trackColor={{ false: colors.line, true: colors.accent }}
-        thumbColor="#fff"
-        ios_backgroundColor={colors.line}
+        trackColor={{ false: colors.control, true: colors.cobalt }}
+        thumbColor={colors.onAccent}
+        activeThumbColor={colors.onAccent}
+        ios_backgroundColor={colors.control}
       />
     </Pressable>
   );
@@ -49,7 +51,7 @@ function Stat({ label, value }) {
   );
 }
 
-export default function SharePlanScreen({ embed }) {
+export default function SharePlanScreen() {
   const { trip, trips, tripId, data, loading, offline, selectTrip, refresh } = useGuide();
   const [mode, setMode] = useState('export');
   const [options, setOptions] = useState(DEFAULT_SHARE_OPTIONS);
@@ -91,7 +93,7 @@ export default function SharePlanScreen({ embed }) {
       await sharePlanText(trip.title, message);
       loadLinks();
     } catch (e) {
-      setLinkNotice(e.message?.includes('shared_plans') ? '링크 기능이 아직 서버에 설정되지 않았어요. (0007_shared_plans.sql 적용 필요)' : e.message || '링크를 만들지 못했어요. 인터넷 연결을 확인해 주세요.');
+      setLinkNotice(e.message?.includes('shared_plans') ? '링크 공유를 아직 쓸 수 없어요. 아래의 글·코드 공유를 써 주세요.' : e.message || '링크를 만들지 못했어요. 인터넷 연결을 확인해 주세요.');
     } finally {
       setLinkBusy(false);
     }
@@ -150,7 +152,7 @@ export default function SharePlanScreen({ embed }) {
   async function onImport() {
     const plan = extractPortablePlan(importRaw);
     if (!plan) {
-      Alert.alert('가져오기 실패', '코드 형식을 확인해 주세요. BEGIN/END 블록 또는 JSON 전체를 붙여넣으세요.');
+      Alert.alert('가져오기 실패', '받은 메시지를 처음부터 끝까지 그대로 붙여넣어 주세요.');
       return;
     }
     setImporting(true);
@@ -171,24 +173,14 @@ export default function SharePlanScreen({ embed }) {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.cobalt} />
       </View>
     );
   }
 
   return (
-    <StackPage title="일정 공유" contentStyle={styles.body} embed={embed}>
-      <View style={styles.modes}>
-        {MODES.map((m) => {
-          const on = m.id === mode;
-          return (
-            <Pressable key={m.id} onPress={() => setMode(m.id)} style={[styles.mode, on && styles.modeOn]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
-              <Icon name={m.icon} size={16} color={on ? colors.accentDark : colors.muted} />
-              <Text style={[styles.modeText, on && styles.modeTextOn]}>{m.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+    <StackPage title="일정 공유" contentStyle={styles.body}>
+      <SegmentSwitch options={MODES} value={mode} onChange={setMode} />
 
       {mode === 'export' ? (
         <>
@@ -208,11 +200,7 @@ export default function SharePlanScreen({ embed }) {
               </View>
             </View>
           ) : (
-            <View style={styles.emptyCard}>
-              <Icon name="share-social-outline" size={28} color={colors.accent} />
-              <Text style={styles.emptyTitle}>공유할 여행이 없어요</Text>
-              <Text style={styles.emptyText}>도구 → 설정에서 여행을 만든 뒤 일정을 공유할 수 있어요.</Text>
-            </View>
+            <Text style={type.body}>공유할 여행이 없어요. 더보기 → 여행 관리·설정에서 여행을 먼저 만들어 주세요.</Text>
           )}
           {offline ? <Text style={styles.offline}>오프라인 — 저장된 일정 기준으로 공유해요.</Text> : null}
 
@@ -227,26 +215,19 @@ export default function SharePlanScreen({ embed }) {
               </View>
 
               {/* 링크로 공유 — 받는 사람이 앱에서 열어 무엇을, 어떻게 적용할지 고른다 */}
-              <Pressable onPress={onShareLink} disabled={linkBusy || !portable} style={[styles.primary, (linkBusy || !portable) && styles.disabled]} accessibilityRole="button">
-                {linkBusy ? <ActivityIndicator color="#fff" /> : <Icon name="link" size={18} color="#fff" />}
-                <Text style={styles.primaryText}>{linkBusy ? '링크 만드는 중…' : '링크로 공유'}</Text>
-              </Pressable>
+              <Button label={linkBusy ? '링크 만드는 중…' : '링크로 공유'} icon="link-outline" onPress={onShareLink} disabled={linkBusy || !portable} />
               <Text style={styles.linkHint}>받는 사람이 앱에서 링크를 열면 가져올 항목과 적용 방식(새 여행 · 합치기 · 덮어쓰기)을 직접 고를 수 있어요. 14일 뒤 만료돼요.</Text>
               {linkNotice ? <Text style={styles.warn}>{linkNotice}</Text> : null}
 
-              <Pressable onPress={onShare} disabled={!sharePayload || sharing} style={[styles.secondaryWide, (!sharePayload || sharing) && styles.disabled]} accessibilityRole="button">
-                <Icon name="share-social-outline" size={16} color={colors.ink} />
-                <Text style={styles.secondaryText}>{sharing ? '공유 중…' : '글 + 코드로 공유 (예전 방식)'}</Text>
-              </Pressable>
+              <Text style={styles.sectionTitle}>다른 방법</Text>
+              <Button label={sharing ? '공유 중…' : '글 + 코드로 공유'} icon="share-social-outline" variant="secondary" onPress={onShare} disabled={!sharePayload || sharing} />
               <View style={styles.row2}>
-                <Pressable onPress={() => readablePreview && copyPlanText(readablePreview)} disabled={!readablePreview} style={[styles.secondary, !readablePreview && styles.disabled]} accessibilityRole="button">
-                  <Icon name="document-text-outline" size={16} color={colors.ink} />
-                  <Text style={styles.secondaryText}>글만 복사</Text>
-                </Pressable>
-                <Pressable onPress={() => codePreview && copyPlanText(codePreview)} disabled={!codePreview} style={[styles.secondary, !codePreview && styles.disabled]} accessibilityRole="button">
-                  <Icon name="code-slash-outline" size={16} color={colors.ink} />
-                  <Text style={styles.secondaryText}>코드만 복사</Text>
-                </Pressable>
+                <View style={styles.flex1}>
+                  <Button label="글만 복사" icon="document-text-outline" variant="secondary" onPress={() => readablePreview && copyPlanText(readablePreview)} disabled={!readablePreview} />
+                </View>
+                <View style={styles.flex1}>
+                  <Button label="코드만 복사" icon="code-slash-outline" variant="secondary" onPress={() => codePreview && copyPlanText(codePreview)} disabled={!codePreview} />
+                </View>
               </View>
 
               {links.length ? (
@@ -261,11 +242,11 @@ export default function SharePlanScreen({ embed }) {
                           </Text>
                           <Text style={styles.toggleHint}>{expiryText(row.expires_at)} 열 수 있어요</Text>
                         </View>
-                        <Pressable onPress={() => copyPlanText(buildShareLink(row.token))} hitSlop={8} style={styles.linkBtn} accessibilityRole="button" accessibilityLabel="링크 복사">
-                          <Icon name="copy-outline" size={16} color={colors.ink} />
+                        <Pressable onPress={() => copyPlanText(buildShareLink(row.token))} style={styles.linkBtn} accessibilityRole="button" accessibilityLabel="링크 복사">
+                          <Icon name="copy-outline" size={20} color={colors.ink} />
                         </Pressable>
-                        <Pressable onPress={() => removeLink(row)} hitSlop={8} style={styles.linkBtn} accessibilityRole="button" accessibilityLabel="링크 삭제">
-                          <Icon name="trash-outline" size={16} color={colors.danger} />
+                        <Pressable onPress={() => removeLink(row)} style={styles.linkBtn} accessibilityRole="button" accessibilityLabel="링크 삭제">
+                          <Icon name="trash-outline" size={20} color={colors.danger} />
                         </Pressable>
                       </View>
                     ))}
@@ -275,7 +256,7 @@ export default function SharePlanScreen({ embed }) {
 
               <Pressable onPress={() => setShowPreview((v) => !v)} style={styles.previewHead} accessibilityRole="button">
                 <Text style={styles.sectionTitle}>미리보기</Text>
-                <Icon name={showPreview ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+                <Icon name={showPreview ? 'chevron-up' : 'chevron-down'} size={18} color={colors.sub} />
               </Pressable>
               {showPreview ? (
                 <>
@@ -290,55 +271,48 @@ export default function SharePlanScreen({ embed }) {
         </>
       ) : (
         <>
-          <View style={styles.steps}>
-            <Text style={styles.stepsTitle}>링크로 받기</Text>
-            <Text style={styles.stepsText}>받은 링크를 눌러 앱이 열리면 자동으로 가져오기 화면이 나와요. 링크가 열리지 않으면 아래에 붙여넣어 주세요.</Text>
-          </View>
+          <Text style={styles.sectionTitle}>링크로 받기</Text>
+          <Text style={type.meta}>받은 링크를 눌러 앱이 열리면 자동으로 가져오기 화면이 나와요. 링크가 열리지 않으면 아래에 붙여넣어 주세요.</Text>
           <View style={styles.linkInputRow}>
             <TextInput
               style={styles.linkInput}
               value={linkInput}
               onChangeText={setLinkInput}
               placeholder="honeymoon://share/…"
-              placeholderTextColor={colors.faint}
+              placeholderTextColor={colors.sub}
               autoCapitalize="none"
               autoCorrect={false}
               onSubmitEditing={openLink}
               returnKeyType="go"
+              accessibilityLabel="받은 링크"
             />
-            <Pressable onPress={openLink} disabled={!linkInput.trim()} style={[styles.linkOpen, !linkInput.trim() && styles.disabled]} accessibilityRole="button">
-              <Text style={styles.linkOpenText}>열기</Text>
-            </Pressable>
+            <Button label="열기" onPress={openLink} disabled={!linkInput.trim()} />
           </View>
 
-          <View style={styles.steps}>
-            <Text style={styles.stepsTitle}>예전 방식: 코드 받기</Text>
-            <Text style={styles.stepsText}>받은 메시지 전체를 아래에 붙여넣으면 일정·티켓·준비물이 새 여행으로 추가돼요.</Text>
-          </View>
+          <Text style={styles.sectionTitle}>메시지로 받기</Text>
+          <Text style={type.meta}>받은 메시지 전체를 아래에 붙여넣으면 일정·티켓·준비물이 새 여행으로 추가돼요.</Text>
           <TextInput
             style={styles.paste}
             value={importRaw}
             onChangeText={setImportRaw}
             multiline
             placeholder="받은 전체 메시지를 붙여넣으세요…"
-            placeholderTextColor={colors.faint}
+            placeholderTextColor={colors.sub}
             textAlignVertical="top"
+            accessibilityLabel="받은 메시지"
           />
           {importPreview ? (
             <View style={styles.found}>
-              <Icon name="checkmark-circle" size={22} color={colors.forest} />
+              <Icon name="checkmark-circle" size={22} color={colors.success} />
               <View style={styles.flex1}>
                 <Text style={styles.foundTitle}>여행을 찾았어요</Text>
                 <Text style={styles.foundText}>{planSummary(importPreview)}</Text>
               </View>
             </View>
           ) : importRaw.trim() ? (
-            <Text style={styles.warn}>아직 인식되지 않았어요. BEGIN/END 블록이 포함됐는지 확인해 주세요.</Text>
+            <Text style={styles.warn}>아직 인식되지 않았어요. 메시지 전체를 빠짐없이 붙여넣었는지 확인해 주세요.</Text>
           ) : null}
-          <Pressable onPress={onImport} disabled={!importPreview || importing} style={[styles.primary, (!importPreview || importing) && styles.disabled]} accessibilityRole="button">
-            <Icon name="download" size={18} color="#fff" />
-            <Text style={styles.primaryText}>{importing ? '가져오는 중…' : '여행으로 가져오기'}</Text>
-          </Pressable>
+          <Button label={importing ? '가져오는 중…' : '여행으로 가져오기'} icon="download-outline" onPress={onImport} disabled={!importPreview || importing} />
           <Text style={styles.footnote}>서버({offline ? '오프라인' : '온라인'})에 새 여행을 만들어 넣어요. 오프라인이면 이 기기에만 저장돼요.</Text>
         </>
       )}
@@ -347,57 +321,38 @@ export default function SharePlanScreen({ embed }) {
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space.lg },
+  body: { gap: space.md },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg },
   flex1: { flex: 1 },
-  disabled: { opacity: 0.45 },
-  modes: { flexDirection: 'row', padding: 4, gap: 4, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
-  mode: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, borderRadius: radius.pill },
-  modeOn: { backgroundColor: colors.card },
-  modeText: { fontSize: 14, fontWeight: '700', color: colors.muted },
-  modeTextOn: { color: colors.accentDark },
-  // 요약 — 진한 남색 대신 연한 파랑 바탕
-  summary: { gap: 4, padding: space.lg, borderRadius: radius.sheet, backgroundColor: colors.accentSoft },
-  summaryTitle: { fontSize: 22, fontWeight: '800', color: colors.ink, letterSpacing: -0.5 },
-  summaryMeta: { fontSize: 13, color: colors.muted },
-  stats: { flexDirection: 'row', marginTop: space.md, paddingTop: space.md, borderTopWidth: 1, borderTopColor: 'rgba(31,79,163,0.18)' },
+  // 요약
+  summary: { gap: 4, padding: space.lg, borderRadius: radius.block, backgroundColor: colors.soft },
+  summaryTitle: { ...type.section },
+  summaryMeta: { ...type.caption },
+  stats: { flexDirection: 'row', marginTop: space.md, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.rail },
   stat: { flex: 1, alignItems: 'center', gap: 2 },
-  statValue: { fontSize: 20, fontWeight: '800', color: colors.accentDark },
-  statLabel: { fontSize: 12, color: colors.muted },
-  offline: { fontSize: 13, fontWeight: '600', color: colors.accent },
-  sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, letterSpacing: -0.3 },
-  group: { borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12, paddingHorizontal: space.lg },
-  toggleLine: { borderBottomWidth: 1, borderBottomColor: colors.line },
-  toggleLabel: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  toggleHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: radius.control, backgroundColor: colors.accent },
-  primaryText: { fontSize: 16, fontWeight: '800', color: '#fff' },
-  linkHint: { fontSize: 12, color: colors.muted, lineHeight: 17, marginTop: -space.sm },
-  secondaryWide: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 46, borderRadius: radius.control, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 10, paddingHorizontal: space.lg },
-  linkBtn: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
+  statValue: { fontSize: 20, fontWeight: '700', color: colors.ink },
+  statLabel: { ...type.caption },
+  offline: { fontSize: 13, fontWeight: '600', color: colors.cobalt },
+  sectionTitle: { ...type.section, marginTop: space.sm },
+  group: { borderTopWidth: 1, borderTopColor: colors.hair, borderBottomWidth: 1, borderBottomColor: colors.hair },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm },
+  toggleLine: { borderBottomWidth: 1, borderBottomColor: colors.hair },
+  toggleLabel: { fontSize: 17, fontWeight: '600', color: colors.ink },
+  toggleHint: { ...type.caption, marginTop: 2 },
+  linkHint: { ...type.caption },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 60, paddingVertical: space.xs },
+  linkBtn: { width: 48, height: 48, borderRadius: radius.input, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   linkInputRow: { flexDirection: 'row', gap: space.sm },
-  linkInput: { flex: 1, height: 48, paddingHorizontal: space.md, borderRadius: radius.control, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, fontSize: 14, color: colors.ink },
-  linkOpen: { paddingHorizontal: space.lg, height: 48, borderRadius: radius.control, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  linkOpenText: { fontSize: 14, fontWeight: '800', color: '#fff' },
-  row2: { flexDirection: 'row', gap: space.sm, marginTop: -space.xs },
-  secondary: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 46, borderRadius: radius.control, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  secondaryText: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  previewHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  previewLabel: { fontSize: 13, fontWeight: '700', color: colors.muted, marginBottom: -space.sm },
-  preview: { minHeight: 120, maxHeight: 220, padding: space.md, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, fontSize: 13, lineHeight: 20, color: colors.ink },
-  code: { backgroundColor: colors.surfaceMuted, fontSize: 11, lineHeight: 16 },
-  emptyCard: { alignItems: 'center', gap: space.sm, padding: space.xl, borderRadius: radius.sheet, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  emptyTitle: { fontSize: 17, fontWeight: '800', color: colors.ink },
-  emptyText: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 20 },
-  steps: { gap: 4, padding: space.lg, borderRadius: radius.card, backgroundColor: colors.accentSoft },
-  stepsTitle: { fontSize: 16, fontWeight: '800', color: colors.accentDark },
-  stepsText: { fontSize: 14, color: colors.accentDark, lineHeight: 20 },
-  paste: { minHeight: 170, maxHeight: 300, padding: space.md, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, fontSize: 13, lineHeight: 19, color: colors.ink },
-  found: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.card, backgroundColor: colors.forestSoft },
-  foundTitle: { fontSize: 15, fontWeight: '800', color: colors.forest },
-  foundText: { fontSize: 14, color: colors.ink, marginTop: 2 },
-  warn: { fontSize: 13, color: colors.muted },
-  footnote: { fontSize: 12, color: colors.faint, textAlign: 'center' }
+  linkInput: { flex: 1, minHeight: 48, paddingHorizontal: space.md, borderRadius: radius.input, borderWidth: 1, borderColor: colors.control, fontSize: 15, color: colors.ink },
+  row2: { flexDirection: 'row', gap: space.sm },
+  previewHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
+  previewLabel: { ...type.caption },
+  preview: { minHeight: 120, maxHeight: 220, padding: space.md, borderRadius: radius.input, borderWidth: 1, borderColor: colors.hair, fontSize: 13, lineHeight: 20, color: colors.ink },
+  code: { backgroundColor: colors.soft },
+  paste: { minHeight: 170, maxHeight: 300, padding: space.md, borderRadius: radius.input, borderWidth: 1, borderColor: colors.control, fontSize: 13, lineHeight: 19, color: colors.ink },
+  found: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.block, backgroundColor: colors.soft },
+  foundTitle: { fontSize: 15, fontWeight: '700', color: colors.success },
+  foundText: { fontSize: 15, color: colors.ink, marginTop: 2 },
+  warn: { ...type.caption },
+  footnote: { ...type.caption, textAlign: 'center' }
 });

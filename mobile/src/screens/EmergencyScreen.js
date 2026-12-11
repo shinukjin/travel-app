@@ -2,11 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../Text';
 import { StackPage } from '../components/StackPage';
+import { EmptyCard, TicketCard } from '../components/TicketCard';
+import { HeadlineHeader } from '../components/HeadlineHeader';
+import { KitArt } from '../components/headerArt';
 import { useGuide } from '../GuideContext';
 import { emergencyNumberFor } from '../countryInfo';
 import { storage } from '../storage';
-import { colors, radius, space } from '../theme';
-import { Icon, TripLabel } from '../ui';
+import { colors, radius, space, type } from '../theme';
+import { ActionBar, Button, Icon } from '../ui';
+import { confirm } from '../confirm';
 
 /** 한국 외교부 영사콜센터 (해외에서 24시간) */
 const KOREA_CONSULAR_CALL = '+82-2-3210-0404';
@@ -33,15 +37,18 @@ function dialable(value) {
 }
 
 /** 인터넷 없이도 보이는 긴급 연락처 모음 — 여행마다 이 기기에 저장된다 */
-export default function EmergencyScreen({ embed }) {
+export default function EmergencyScreen() {
   const { trip } = useGuide();
   const [items, setItems] = useState(null);
+  // 평소에는 읽기만 — 실수로 번호가 바뀌거나 지워지지 않게 편집을 눌러야 고칠 수 있다
+  const [editing, setEditing] = useState(false);
   const itemsRef = useRef(null);
   const tripId = trip?.id;
 
   useEffect(() => {
     let active = true;
     setItems(null);
+    setEditing(false);
     if (!tripId) return undefined;
     (async () => {
       const all = await storage.getEmergency();
@@ -66,83 +73,133 @@ export default function EmergencyScreen({ embed }) {
 
   const patch = (id, change) => setItems((list) => list.map((it) => (it.id === id ? { ...it, ...change } : it)));
   const saveCurrent = () => persist(items);
-  const add = () => persist([...(items || []), { id: newId(), label: '', value: '' }]);
-  const remove = (id) => persist(items.filter((it) => it.id !== id));
+  const scrollRef = useRef(null);
+  const add = () => {
+    persist([...(items || []), { id: newId(), label: '', value: '' }]);
+    // 새 항목은 목록 끝에 생기므로 보이게 내린다
+    requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+  };
+  const remove = (item) =>
+    confirm('연락처를 삭제할까요?', `${item.label || '항목'} 내용이 사라져요.`, () =>
+      persist(itemsRef.current.filter((it) => it.id !== item.id))
+    );
+  const finish = () => {
+    saveCurrent();
+    setEditing(false);
+  };
+
+  const count = (items || []).filter((item) => item.value).length;
+  const header = (
+    <HeadlineHeader headline={count ? `연락처 ${count}개를\n담아 뒀어요` : '연락처를\n적어 두세요'} trip={trip}>
+      <KitArt />
+    </HeadlineHeader>
+  );
 
   if (!trip) {
     return (
-      <StackPage title="긴급 정보" contentStyle={styles.body} embed={embed}>
-        <View style={styles.empty}>
-          <Icon name="shield-checkmark-outline" size={28} color={colors.accent} />
-          <Text style={styles.emptyTitle}>여행을 먼저 만들어 주세요</Text>
-          <Text style={styles.emptyText}>여행마다 긴급 연락처를 따로 모아 둘 수 있어요.</Text>
-        </View>
+      <StackPage contentStyle={styles.body}>
+        {header}
+        <EmptyCard icon="medkit-outline" title="아직 여행이 없어요" message="여행을 만들면 긴급 연락처를 모아 둘 수 있어요." />
       </StackPage>
     );
   }
 
   return (
-    <StackPage title="긴급 정보" contentStyle={styles.body} embed={embed}>
-      <TripLabel trip={trip} />
-      <Text style={styles.lead}>여행 전에 적어 두면 인터넷이 없어도 바로 열어 전화할 수 있어요. 이 기기에만 저장돼요.</Text>
+    <StackPage
+      contentStyle={styles.body}
+      scrollRef={scrollRef}
+      footer={
+        <ActionBar addLabel="항목 추가" onAdd={editing ? add : undefined}>
+          {editing ? (
+            <Button label="완료" icon="checkmark" variant="secondary" onPress={finish} />
+          ) : (
+            <Button label="편집" icon="create-outline" variant="text" onPress={() => setEditing(true)} />
+          )}
+        </ActionBar>
+      }
+    >
+      {header}
+      <Text style={type.meta}>이 기기에만 저장되고 인터넷 없이도 열려요.</Text>
 
-      {(items || []).map((item) => {
-        const tel = dialable(item.value);
-        return (
-          <View key={item.id} style={styles.card}>
-            <View style={styles.cardTop}>
-              <TextInput
-                style={styles.label}
-                value={item.label}
-                onChangeText={(t) => patch(item.id, { label: t })}
-                onBlur={saveCurrent}
-                placeholder="항목 이름"
-                placeholderTextColor={colors.faint}
+      <View style={styles.list}>
+        {(items || []).map((item) => {
+          const tel = dialable(item.value);
+          const name = item.label || '항목';
+          if (editing) {
+            return (
+              <TicketCard
+                key={item.id}
+                top={
+                  <>
+                  <TextInput
+                    style={styles.input}
+                    value={item.label}
+                    onChangeText={(t) => patch(item.id, { label: t })}
+                    onBlur={saveCurrent}
+                    placeholder="항목 이름"
+                    placeholderTextColor={colors.sub}
+                    accessibilityLabel={`${name} 이름`}
+                  />
+                  <TextInput
+                    style={styles.input}
+                    value={item.value}
+                    onChangeText={(t) => patch(item.id, { value: t })}
+                    onBlur={saveCurrent}
+                    placeholder="번호나 내용"
+                    placeholderTextColor={colors.sub}
+                    multiline
+                    accessibilityLabel={`${name} 번호`}
+                  />
+                  </>
+                }
+                bottom={<Button label="삭제" icon="trash-outline" variant="danger" onPress={() => remove(item)} accessibilityLabel={`${name} 삭제`} />}
               />
-              <Pressable onPress={() => remove(item.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`${item.label || '항목'} 삭제`}>
-                <Icon name="close" size={18} color={colors.faint} />
-              </Pressable>
-            </View>
-            <View style={styles.valueRow}>
-              <TextInput
-                style={styles.value}
-                value={item.value}
-                onChangeText={(t) => patch(item.id, { value: t })}
-                onBlur={saveCurrent}
-                placeholder="번호나 내용을 적어 주세요"
-                placeholderTextColor={colors.faint}
-                multiline
-              />
-              {tel ? (
-                <Pressable onPress={() => Linking.openURL(`tel:${tel}`)} style={styles.call} accessibilityRole="button" accessibilityLabel={`${item.label} 전화 걸기`}>
-                  <Icon name="call" size={18} color="#fff" />
-                </Pressable>
-              ) : null}
-            </View>
-          </View>
-        );
-      })}
+            );
+          }
+          return (
+            <TicketCard
+              key={item.id}
+              bottomTone="stub"
+              top={
+                <>
+                  <Text style={type.meta}>{name}</Text>
+                  {item.value ? (
+                    <Text style={styles.value} selectable>
+                      {item.value}
+                    </Text>
+                  ) : (
+                    <Text style={type.caption}>아직 적지 않았어요</Text>
+                  )}
+                </>
+              }
+              bottom={
+                tel ? (
+                  <Pressable
+                    onPress={() => Linking.openURL(`tel:${tel}`)}
+                    style={({ pressed }) => [styles.call, pressed && styles.pressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${name} 전화 걸기`}
+                  >
+                    <Icon name="call" size={20} color={colors.onAccent} />
+                    <Text style={styles.callText}>전화 걸기</Text>
+                  </Pressable>
+                ) : null
+              }
+            />
+          );
+        })}
+      </View>
 
-      <Pressable onPress={add} style={styles.add} accessibilityRole="button">
-        <Icon name="add" size={20} color={colors.accent} />
-        <Text style={styles.addText}>항목 추가</Text>
-      </Pressable>
     </StackPage>
   );
 }
 
 const styles = StyleSheet.create({
   body: { gap: space.md },
-  lead: { fontSize: 13, lineHeight: 19, color: colors.muted },
-  card: { gap: space.sm, padding: space.lg, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  label: { flex: 1, fontSize: 13, fontWeight: '700', color: colors.muted, paddingVertical: 0 },
-  valueRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  value: { flex: 1, minHeight: 36, fontSize: 18, fontWeight: '700', color: colors.ink, paddingVertical: 0, fontVariant: ['tabular-nums'] },
-  call: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.forest, alignItems: 'center', justifyContent: 'center' },
-  add: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 50, borderRadius: radius.control, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  addText: { fontSize: 15, fontWeight: '800', color: colors.accent },
-  empty: { alignItems: 'center', gap: space.sm, padding: space.xl, borderRadius: radius.sheet, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  emptyTitle: { fontSize: 17, fontWeight: '800', color: colors.ink },
-  emptyText: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 20 }
+  list: { gap: space.md },
+  pressed: { opacity: 0.6 },
+  value: { fontSize: 20, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
+  call: { flexDirection: 'row', gap: space.sm, minHeight: 52, borderRadius: radius.button, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center' },
+  callText: { fontSize: 17, fontWeight: '700', color: colors.onAccent },
+  input: { minHeight: 48, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.input, borderWidth: 1, borderColor: colors.control, fontSize: 17, color: colors.ink }
 });

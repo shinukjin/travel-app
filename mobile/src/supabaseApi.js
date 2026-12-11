@@ -103,12 +103,25 @@ const toMedia = (r) => ({
   lng: r.lng
 });
 
+const toExpense = (r) => ({
+  clientId: r.client_id,
+  tripId: r.trip_id,
+  amount: Number(r.amount),
+  currency: r.currency,
+  category: r.category,
+  memo: r.memo || '',
+  date: r.spent_date,
+  time: r.spent_time ? String(r.spent_time).slice(0, 5) : ''
+});
+
 const toSchedule = (r) => ({
   id: r.id,
   tripId: r.trip_id,
   dayIndex: r.day_index,
   date: r.date,
   title: r.title,
+  country: r.country || '',
+  city: r.city || '',
   items: (r.schedule_items || [])
     .slice()
     .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id)
@@ -121,8 +134,8 @@ const toSchedule = (r) => ({
     }))
 });
 
-const SCHEDULE_SELECT =
-  'id, trip_id, day_index, date, title, schedule_items(id, sort_order, start_time, note, place:places(*))';
+// '*' 로 읽어야 country·city 칸(0009)이 아직 없는 DB 에서도 일정이 열린다
+const SCHEDULE_SELECT = '*, schedule_items(id, sort_order, start_time, note, place:places(*))';
 
 /* ---------- 입력 정리 (백엔드 검증과 동일) ---------- */
 
@@ -194,6 +207,10 @@ export function createDataApi(sb) {
           })
         );
         return toSchedule(await run(sb.from('schedules').select(SCHEDULE_SELECT).eq('id', scheduleId).single()));
+      },
+      /** 그날의 나라·도시 */
+      setLocation: async (scheduleId, { country, city }) => {
+        await run(sb.from('schedules').update({ country: blankToNull(country), city: blankToNull(city) }).eq('id', scheduleId));
       }
     },
 
@@ -270,6 +287,37 @@ export function createDataApi(sb) {
       /** 앱에서 만든 메모는 client_id 로 식별한다 */
       removeByClientId: async (clientId) => {
         await run(sb.from('memos').delete().eq('client_id', clientId));
+      }
+    },
+
+    expenses: {
+      list: async (tripId) =>
+        (await run(byTrip(sb.from('expenses').select('*'), tripId).order('spent_date').order('id'))).map(toExpense),
+      /** client_id 기준 upsert — 같은 지출을 다시 보내도 중복되지 않는다 */
+      save: async (b) =>
+        toExpense(
+          await run(
+            sb
+              .from('expenses')
+              .upsert(
+                {
+                  trip_id: b.tripId,
+                  client_id: b.clientId,
+                  amount: b.amount,
+                  currency: b.currency,
+                  category: b.category,
+                  memo: blankToNull(b.memo),
+                  spent_date: b.date,
+                  spent_time: blankToNull(b.time)
+                },
+                { onConflict: 'client_id' }
+              )
+              .select()
+              .single()
+          )
+        ),
+      removeByClientId: async (clientId) => {
+        await run(sb.from('expenses').delete().eq('client_id', clientId));
       }
     },
 

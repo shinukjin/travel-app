@@ -1,5 +1,5 @@
 <template>
-  <section>
+  <section v-if="!loading">
     <div class="page-head">
       <div>
         <p class="crumb">콘텐츠 / 여행 계획</p>
@@ -46,6 +46,7 @@ import { api } from '../api';
 import { countryLabel, countryLabels, formatRange } from '../labels';
 
 const trips = ref([]);
+const loading = ref(true);
 const status = ref('');
 const query = ref('');
 
@@ -58,7 +59,11 @@ const filtered = computed(() => {
 });
 
 async function load() {
-  trips.value = await api.trips.list();
+  try {
+    trips.value = await api.trips.list();
+  } finally {
+    loading.value = false;
+  }
 }
 
 async function remove(trip) {

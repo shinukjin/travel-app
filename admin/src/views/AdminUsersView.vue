@@ -1,12 +1,8 @@
 <template>
   <section>
     <div class="page-head">
-      <div>
-        <p class="crumb">관리자</p>
-        <h2>사용자 관리</h2>
-        <p class="lead">가입한 계정을 검색하고, 행을 눌러 정보 수정·비밀번호·정지·권한·삭제를 관리합니다. 사용자의 여행·메모 내용은 볼 수 없어요.</p>
-      </div>
-      <button type="button" @click="openCreate">계정 추가</button>
+      <span class="muted">가입 계정 검색 및 정보 수정·비밀번호·정지·권한·삭제 관리 (여행·메모 내용 비공개)</span>
+      <button type="button" class="sm" @click="openCreate">계정 추가</button>
     </div>
 
     <p v-if="flash" class="flash">{{ flash }}</p>

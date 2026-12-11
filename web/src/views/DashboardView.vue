@@ -1,80 +1,134 @@
 <template>
-  <section>
-    <div class="page-head">
+  <section v-if="loaded" class="dash-page">
+    <div class="dash-head">
       <div>
-        <p class="crumb">개요</p>
-        <h2>내 여행 홈</h2>
-        <p class="lead">여행 콘텐츠를 등록하면 앱 일정·지도·티켓·회화·준비물에 바로 반영됩니다.</p>
+        <h2>홈</h2>
       </div>
-      <RouterLink class="btn" to="/trips/new">새 여행 계획</RouterLink>
+      <RouterLink class="btn sm" to="/trips/new">새 여행 계획</RouterLink>
     </div>
 
-    <div class="stats">
-      <article class="stat"><span>여행</span><b>{{ trips.length }}</b></article>
-      <article class="stat"><span>장소</span><b>{{ places }}</b></article>
-      <article class="stat"><span>바우처</span><b>{{ vouchers }}</b></article>
-      <article class="stat"><span>회화</span><b>{{ phrases }}</b></article>
-      <article class="stat"><span>준비물</span><b>{{ packing }}</b></article>
+    <!-- 다가오는 / 진행 중인 대표 여행 -->
+    <div v-if="featuredTrip" class="dash-hero">
+      <div class="dash-hero-main">
+        <div class="dash-hero-info">
+          <div class="dash-hero-top">
+            <span class="dash-state" :class="tripState(featuredTrip).kind">{{ tripState(featuredTrip).label }}</span>
+            <h3>{{ featuredTrip.title }}</h3>
+          </div>
+          <p class="dash-hero-meta">
+            <span>{{ featuredTrip.destination || '도시 미입력' }}</span>
+            <span class="dash-sep">·</span>
+            <span>{{ countryLabels(featuredTrip.country) }}</span>
+            <span class="dash-sep">·</span>
+            <span class="num">{{ featuredTrip.startDate }} ~ {{ featuredTrip.endDate }} ({{ featuredTrip.dayCount }}일)</span>
+          </p>
+        </div>
+      </div>
+
+      <div v-if="featuredPacking.total > 0" class="dash-hero-pack">
+        <div class="dash-hero-pack-label">
+          <span>준비물</span>
+          <strong>{{ featuredPacking.done }} / {{ featuredPacking.total }}</strong>
+          <span class="num muted">({{ featuredPacking.percent }}%)</span>
+        </div>
+        <div class="dash-progress-track">
+          <div
+            class="dash-progress-fill"
+            :class="{ complete: featuredPacking.percent === 100 }"
+            :style="{ width: `${featuredPacking.percent}%` }"
+          ></div>
+        </div>
+      </div>
     </div>
 
-    <div class="panel">
-      <div class="toolbar">
-        <strong>등록된 여행</strong>
-        <span class="count">{{ trips.length }}건</span>
+    <!-- 컴팩트 현황 스트립 (클릭 시 해당 메뉴로 이동) -->
+    <div class="dash-strip">
+      <RouterLink to="/places" class="dash-strip-item">
+        <span class="dash-strip-label">장소</span>
+        <strong class="num">{{ places.length }}</strong>
+        <span v-if="missingCoordCount > 0" class="dash-strip-warn">좌표 없음 {{ missingCoordCount }}</span>
+        <span v-else class="dash-strip-sub">모두 좌표 등록됨</span>
+        <span class="dash-strip-arrow" aria-hidden="true">→</span>
+      </RouterLink>
+
+      <RouterLink to="/packing" class="dash-strip-item">
+        <span class="dash-strip-label">준비물</span>
+        <strong class="num">{{ packingDone }}/{{ packing.length }}</strong>
+        <span v-if="packingRemaining > 0" class="dash-strip-sub">남은 {{ packingRemaining }}개</span>
+        <span v-else-if="packing.length > 0" class="dash-strip-ok">모두 챙김</span>
+        <span v-else class="dash-strip-sub">미등록</span>
+        <span class="dash-strip-arrow" aria-hidden="true">→</span>
+      </RouterLink>
+
+      <RouterLink to="/vouchers" class="dash-strip-item">
+        <span class="dash-strip-label">바우처</span>
+        <strong class="num">{{ vouchers.length }}</strong>
+        <span class="dash-strip-sub">항공·숙소·티켓</span>
+        <span class="dash-strip-arrow" aria-hidden="true">→</span>
+      </RouterLink>
+
+      <RouterLink to="/phrases" class="dash-strip-item">
+        <span class="dash-strip-label">회화</span>
+        <strong class="num">{{ phrases.length }}</strong>
+        <span class="dash-strip-sub">상황별 문장</span>
+        <span class="dash-strip-arrow" aria-hidden="true">→</span>
+      </RouterLink>
+    </div>
+
+    <!-- 전체 여행 목록 -->
+    <div class="dash-trips">
+      <div class="dash-trips-head">
+        <strong>여행 목록</strong>
+        <span class="num muted">{{ trips.length }}건</span>
       </div>
-      <table class="data">
-        <thead>
-          <tr>
-            <th>여행</th>
-            <th>도시·지역</th>
-            <th>국가</th>
-            <th>상태</th>
-            <th>기간</th>
-            <th class="right">일차</th>
-            <th class="right">작업</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="trip in sortedTrips" :key="trip.id" :class="{ 'row-done': tripState(trip).kind === 'done' }">
-            <td><strong>{{ trip.title }}</strong></td>
-            <td>{{ trip.destination || '-' }}</td>
-            <td><span class="badge country">{{ countryLabels(trip.country) }}</span></td>
-            <td><span class="badge" :class="tripState(trip).kind">{{ tripState(trip).label }}</span></td>
-            <td class="num">{{ trip.startDate }} ~ {{ trip.endDate }}</td>
-            <td class="right num">{{ trip.dayCount }}일</td>
-            <td class="right">
-              <div class="row-actions">
-                <RouterLink class="btn sm" :to="`/trips/${trip.id}`">조회</RouterLink>
-                <RouterLink class="btn ghost sm" :to="`/trips/${trip.id}?tab=days`">편집</RouterLink>
-              </div>
-            </td>
-          </tr>
-          <tr v-if="!trips.length">
-            <td colspan="7" class="empty">
-              <strong>아직 등록된 여행이 없어요</strong><br />
-              오른쪽 위 <b>새 여행 계획</b> 버튼으로 첫 여행을 만들어 보세요.
-            </td>
-          </tr>
-        </tbody>
-      </table>
+
+      <ul v-if="sortedTrips.length" class="dash-trip-list">
+        <li
+          v-for="trip in sortedTrips"
+          :key="trip.id"
+          class="dash-trip-row"
+          :class="{ done: tripState(trip).kind === 'done' }"
+          @click="router.push(`/trips/${trip.id}`)"
+        >
+          <span class="dash-state sm" :class="tripState(trip).kind">{{ tripState(trip).label }}</span>
+          <strong class="dash-trip-title">{{ trip.title }}</strong>
+          <span class="dash-trip-dest">{{ trip.destination || '-' }} · {{ countryLabels(trip.country) }}</span>
+          <span class="dash-trip-dates num">{{ trip.startDate }} ~ {{ trip.endDate }} ({{ trip.dayCount }}일)</span>
+          <div class="dash-trip-actions" @click.stop>
+            <RouterLink class="dash-action primary" :to="`/trips/${trip.id}`">일정 보기</RouterLink>
+            <RouterLink class="dash-action" :to="`/trips/${trip.id}?tab=days`">일정 편집</RouterLink>
+            <RouterLink class="dash-action" :to="`/trips/${trip.id}?tab=packing`">준비물</RouterLink>
+          </div>
+        </li>
+      </ul>
+
+      <div v-else class="dash-empty">
+        <p class="muted">등록된 여행이 없습니다.</p>
+        <RouterLink class="btn sm" to="/trips/new">첫 여행 만들기</RouterLink>
+      </div>
     </div>
   </section>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { api } from '../api';
 import { countryLabels } from '../labels';
 
+const router = useRouter();
 const trips = ref([]);
+const places = ref([]);
+const vouchers = ref([]);
+const phrases = ref([]);
+const packing = ref([]);
+const loaded = ref(false);
 
-/** 오늘 날짜(YYYY-MM-DD, 기기 시간대 기준) */
 function todayStr() {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
-/** 여행 상태: 여행 중 / D-n / 완료 — 앱 홈과 같은 기준 */
 function tripState(trip) {
   const today = todayStr();
   if (trip.endDate && trip.endDate < today) return { kind: 'done', label: '완료' };
@@ -84,29 +138,52 @@ function tripState(trip) {
   return { kind: 'soon', label: `D-${days}` };
 }
 
-/** 진행·예정 여행은 가까운 순으로 먼저, 완료된 여행은 최근 순으로 뒤에 */
 const sortedTrips = computed(() => {
-  const open = trips.value.filter((t) => tripState(t).kind !== 'done').sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)));
-  const done = trips.value.filter((t) => tripState(t).kind === 'done').sort((a, b) => String(b.endDate).localeCompare(String(a.endDate)));
+  const open = trips.value
+    .filter((t) => tripState(t).kind !== 'done')
+    .sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)));
+  const done = trips.value
+    .filter((t) => tripState(t).kind === 'done')
+    .sort((a, b) => String(b.endDate).localeCompare(String(a.endDate)));
   return [...open, ...done];
 });
-const places = ref(0);
-const vouchers = ref(0);
-const phrases = ref(0);
-const packing = ref(0);
+
+const featuredTrip = computed(() => sortedTrips.value[0] || null);
+
+const featuredPacking = computed(() => {
+  if (!featuredTrip.value) return { total: 0, done: 0, percent: 0 };
+  const list = packing.value.filter((item) => item.tripId === featuredTrip.value.id);
+  const done = list.filter((item) => item.packed).length;
+  return {
+    total: list.length,
+    done,
+    percent: list.length ? Math.round((done / list.length) * 100) : 0
+  };
+});
+
+const missingCoordCount = computed(
+  () => places.value.filter((p) => p.lat == null || p.lng == null || p.lat === '' || p.lng === '').length
+);
+
+const packingDone = computed(() => packing.value.filter((item) => item.packed).length);
+const packingRemaining = computed(() => packing.value.length - packingDone.value);
 
 onMounted(async () => {
-  const [tripList, placeList, voucherList, phraseList, packingList] = await Promise.all([
-    api.trips.list(),
-    api.places.list(),
-    api.vouchers.list(),
-    api.phrases.list(),
-    api.packing.list()
-  ]);
-  trips.value = tripList;
-  places.value = placeList.length;
-  vouchers.value = voucherList.length;
-  phrases.value = phraseList.length;
-  packing.value = packingList.length;
+  try {
+    const [tripList, placeList, voucherList, phraseList, packingList] = await Promise.all([
+      api.trips.list(),
+      api.places.list(),
+      api.vouchers.list(),
+      api.phrases.list(),
+      api.packing.list()
+    ]);
+    trips.value = tripList;
+    places.value = placeList;
+    vouchers.value = voucherList;
+    phrases.value = phraseList;
+    packing.value = packingList;
+  } finally {
+    loaded.value = true;
+  }
 });
 </script>

@@ -5,20 +5,23 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sortTripsForHome, useGuide } from '../GuideContext';
 import { PINNED, countryFlag, countryLabel, countryLabels, parseCountries, searchCountries } from '../countries';
-import { colors, formatRange, radius, space } from '../theme';
-import { Icon, Screen } from '../ui';
+import { colors, formatRange, radius, space, type } from '../theme';
+import { ActionBar, BackHeader, Button, Chip, Icon, Screen } from '../ui';
 import { useToast } from '../Toast';
+import { TAB_ROUTES } from '../tools';
 import { api } from '../api';
 import { APP_VERSION_LABEL } from '../appVersion';
 import { useAuth } from '../AuthContext';
+import { useLayout } from '../layout';
 import ChangePasswordScreen from './ChangePasswordScreen';
+import { DayLocationField } from '../components/trip/DayLocationField';
 import { clearGuideCache, refreshGuideCache } from '../sync';
 
 const DAY_MS = 86400000;
 
-const emptyForm = () => ({ id: null, title: '', destination: '', country: '', startDate: '', endDate: '' });
+const emptyForm = () => ({ id: null, title: '', destination: '', country: '', startDate: '', endDate: '', placeEdits: {} });
 
-/** 숫자만 입력해도 2026-10-01 형태로 만든다 */
+/** 숫자만 입력해도 2027-05-01 형태로 만든다 */
 function formatDateInput(text) {
   const d = String(text ?? '').replace(/\D/g, '').slice(0, 8);
   if (d.length <= 4) return d;
@@ -46,6 +49,10 @@ function durationText(start, end) {
 const SEARCH_FROM = 5;
 const DONE_OPEN_MAX = 3;
 
+/** 날짜 입력 예시 */
+const EXAMPLE_START = '2027-05-01';
+const EXAMPLE_END = '2027-05-07';
+
 function tripState(trip) {
   const a = parseDate(trip.startDate);
   const b = parseDate(trip.endDate);
@@ -59,7 +66,7 @@ function tripState(trip) {
 
 /* ---------- 여행 편집 시트 ---------- */
 
-function TripSheet({ visible, form, setForm, saving, onSave, onDelete, onClose }) {
+function TripSheet({ visible, form, setForm, savedDays, saving, onSave, onDelete, onClose }) {
   const insets = useSafeAreaInsets();
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState('');
@@ -91,7 +98,7 @@ function TripSheet({ visible, form, setForm, saving, onSave, onDelete, onClose }
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={[styles.sheet, { paddingTop: Math.max(insets.top, space.md), paddingBottom: Math.max(insets.bottom, space.md) }]}>
         <View style={styles.sheetHead}>
-          <Pressable onPress={onClose} hitSlop={10} style={styles.sheetClose} accessibilityRole="button" accessibilityLabel="닫기">
+          <Pressable onPress={onClose} style={styles.sheetClose} accessibilityRole="button" accessibilityLabel="닫기">
             <Icon name="close" size={24} color={colors.ink} />
           </Pressable>
           <Text style={styles.sheetTitle}>{isEdit ? '여행 수정' : '새 여행'}</Text>
@@ -101,38 +108,28 @@ function TripSheet({ visible, form, setForm, saving, onSave, onDelete, onClose }
         <ScrollView style={styles.flex1} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
           <View style={styles.field}>
             <Text style={styles.label}>여행 이름</Text>
-            <TextInput style={styles.input} value={form.title} onChangeText={(v) => patch('title', v)} placeholder="예: 유럽 신혼여행" placeholderTextColor={colors.faint} />
+            <TextInput style={styles.input} value={form.title} onChangeText={(v) => patch('title', v)} placeholder="예: 유럽 신혼여행" placeholderTextColor={colors.sub} />
           </View>
 
           <View style={styles.field}>
             <Text style={styles.label}>도시·지역 (선택)</Text>
-            <TextInput style={styles.input} value={form.destination} onChangeText={(v) => patch('destination', v)} placeholder="예: 도시나 지역 이름" placeholderTextColor={colors.faint} />
+            <TextInput style={styles.input} value={form.destination} onChangeText={(v) => patch('destination', v)} placeholder="예: 도시나 지역 이름" placeholderTextColor={colors.sub} />
           </View>
 
           <View style={styles.field}>
             <Text style={styles.label}>국가</Text>
             <View style={styles.chips}>
               {codes.map((code) => (
-                <Pressable key={code} onPress={() => toggleCountry(code)} style={[styles.chip, styles.chipOn]} accessibilityLabel={`${countryLabel(code)} 제거`}>
-                  <Text style={[styles.chipText, styles.chipTextOn]}>{countryLabel(code)}</Text>
-                  <Icon name="close" size={12} color="#fff" />
-                </Pressable>
+                <Chip key={code} label={countryLabel(code)} icon="close" selected onPress={() => toggleCountry(code)} accessibilityLabel={`${countryLabel(code)} 제거`} />
               ))}
-              <Pressable onPress={() => setAdding((v) => !v)} style={styles.chip} accessibilityRole="button">
-                <Icon name={adding ? 'close' : 'add'} size={14} color={colors.ink} />
-                <Text style={styles.chipText}>{adding ? '닫기' : '국가 추가'}</Text>
-              </Pressable>
+              <Chip label={adding ? '닫기' : '국가 추가'} icon={adding ? 'close' : 'add'} onPress={() => setAdding((v) => !v)} />
             </View>
             {adding ? (
               <View style={styles.countryBox}>
-                <TextInput style={styles.input} value={query} onChangeText={setQuery} placeholder="국가 검색" placeholderTextColor={colors.faint} autoFocus />
+                <TextInput style={styles.input} value={query} onChangeText={setQuery} placeholder="국가 검색" placeholderTextColor={colors.sub} autoFocus />
                 <View style={styles.chips}>
                   {suggestions.map((item) => (
-                    <Pressable key={item.code} onPress={() => toggleCountry(item.code)} style={styles.chip}>
-                      <Text style={styles.chipText}>
-                        {countryFlag(item.code)} {item.name}
-                      </Text>
-                    </Pressable>
+                    <Chip key={item.code} label={`${countryFlag(item.code)} ${item.name}`} onPress={() => toggleCountry(item.code)} />
                   ))}
                 </View>
               </View>
@@ -151,21 +148,23 @@ function TripSheet({ visible, form, setForm, saving, onSave, onDelete, onClose }
                   style={styles.dateInput}
                   value={form.startDate}
                   onChangeText={(v) => patch('startDate', formatDateInput(v))}
-                  placeholder="2026-10-01"
-                  placeholderTextColor={colors.faint}
+                  placeholder={`예: ${EXAMPLE_START}`}
+                  accessibilityLabel="출발일"
+                  placeholderTextColor={colors.sub}
                   keyboardType="number-pad"
                   maxLength={10}
                 />
               </View>
-              <Icon name="arrow-forward" size={16} color={colors.faint} />
+              <Icon name="arrow-forward" size={16} color={colors.sub} />
               <View style={styles.dateBox}>
                 <Text style={styles.dateLabel}>도착</Text>
                 <TextInput
                   style={styles.dateInput}
                   value={form.endDate}
                   onChangeText={(v) => patch('endDate', formatDateInput(v))}
-                  placeholder="2026-10-07"
-                  placeholderTextColor={colors.faint}
+                  placeholder={`예: ${EXAMPLE_END}`}
+                  accessibilityLabel="도착일"
+                  placeholderTextColor={colors.sub}
                   keyboardType="number-pad"
                   maxLength={10}
                 />
@@ -174,17 +173,19 @@ function TripSheet({ visible, form, setForm, saving, onSave, onDelete, onClose }
             <Text style={styles.hint}>숫자만 입력하면 하이픈이 자동으로 들어가요. 기간만큼 일차별 일정 칸이 만들어져요.</Text>
           </View>
 
-          {isEdit ? (
-            <Pressable onPress={onDelete} style={styles.deleteBtn} accessibilityRole="button">
-              <Icon name="trash-outline" size={18} color={colors.danger} />
-              <Text style={styles.deleteText}>이 여행 삭제</Text>
-            </Pressable>
-          ) : null}
+          <DayLocationField
+            startDate={form.startDate}
+            endDate={form.endDate}
+            savedDays={savedDays}
+            edits={form.placeEdits}
+            tripCountry={form.country}
+            onChange={(next) => patch('placeEdits', next)}
+          />
+
+          {isEdit ? <Button label="이 여행 삭제" icon="trash-outline" variant="danger" onPress={onDelete} /> : null}
         </ScrollView>
 
-        <Pressable onPress={onSave} disabled={saving} style={[styles.saveBtn, saving && styles.disabled]} accessibilityRole="button">
-          <Text style={styles.saveText}>{saving ? '저장 중…' : isEdit ? '저장' : '여행 만들기'}</Text>
-        </Pressable>
+        <Button label={saving ? '저장 중…' : isEdit ? '저장' : '여행 만들기'} onPress={onSave} disabled={saving} />
       </View>
     </Modal>
   );
@@ -195,25 +196,24 @@ function TripSheet({ visible, form, setForm, saving, onSave, onDelete, onClose }
 function Row({ icon, label, value, onPress, danger, last }) {
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.row, !last && styles.rowLine, pressed && onPress && styles.rowPressed]} accessibilityRole={onPress ? 'button' : 'text'}>
-      <View style={[styles.rowIcon, danger && styles.rowIconDanger]}>
-        <Icon name={icon} size={18} color={danger ? colors.danger : colors.accentDark} />
-      </View>
-      <Text style={[styles.rowLabel, danger && { color: colors.danger }]}>{label}</Text>
+      <Icon name={icon} size={22} color={danger ? colors.danger : colors.ink} />
+      <Text style={[styles.rowLabel, danger && styles.rowDanger]}>{label}</Text>
       {value ? (
         <Text style={styles.rowValue} numberOfLines={1}>
           {value}
         </Text>
       ) : null}
-      {onPress && !danger ? <Icon name="chevron-forward" size={16} color={colors.faint} /> : null}
+      {onPress && !danger ? <Icon name="chevron-forward" size={18} color={colors.sub} /> : null}
     </Pressable>
   );
 }
 
-export default function SettingsScreen({ embed }) {
+export default function SettingsScreen() {
   const navigation = useNavigation();
   const route = useRoute();
-  const { trips, refresh: refreshGuide, offline, selectTrip } = useGuide();
+  const { data, trips, refresh: refreshGuide, offline, selectTrip } = useGuide();
   const { user, signOut } = useAuth();
+  const layout = useLayout();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [form, setForm] = useState(emptyForm());
@@ -242,10 +242,8 @@ export default function SettingsScreen({ embed }) {
     const state = tripState(trip);
     const duration = durationText(trip.startDate, trip.endDate);
     return (
-      <Pressable key={trip.id} onPress={() => openEdit(trip)} style={({ pressed }) => [styles.trip, state?.tone === 'done' && styles.tripDone, pressed && styles.rowPressed]} accessibilityRole="button" accessibilityLabel={`${trip.title} 수정`}>
-        <View style={styles.flagBox}>
-          <Text style={styles.flag}>{parseCountries(trip.country).slice(0, 1).map(countryFlag).join('') || '🌍'}</Text>
-        </View>
+      <Pressable key={trip.id} onPress={() => openEdit(trip)} style={({ pressed }) => [styles.trip, pressed && styles.rowPressed]} accessibilityRole="button" accessibilityLabel={`${trip.title} 수정`}>
+        <Text style={styles.flag}>{parseCountries(trip.country).slice(0, 1).map(countryFlag).join('') || '🌍'}</Text>
         <View style={styles.flex1}>
           <Text style={styles.tripTitle} numberOfLines={1}>
             {trip.title}
@@ -259,7 +257,7 @@ export default function SettingsScreen({ embed }) {
             <Text style={[styles.stateText, state.tone === 'live' && styles.stateTextLive]}>{state.text}</Text>
           </View>
         ) : null}
-        <Icon name="chevron-forward" size={16} color={colors.faint} />
+        <Icon name="chevron-forward" size={18} color={colors.sub} />
       </Pressable>
     );
   }
@@ -276,12 +274,13 @@ export default function SettingsScreen({ embed }) {
       destination: trip.destination || '',
       country: trip.country || '',
       startDate: trip.startDate || '',
-      endDate: trip.endDate || ''
+      endDate: trip.endDate || '',
+      placeEdits: {}
     });
     setSheetOpen(true);
   }
 
-  // 홈의 "여행 만들기" 안내에서 들어오면 새 여행 시트를 바로 연다
+  // 오늘 화면의 "여행 만들기" 안내에서 들어오면 새 여행 시트를 바로 연다
   useEffect(() => {
     if (route.params?.newTrip) openNew();
   }, [route.params?.newTrip]);
@@ -294,12 +293,20 @@ export default function SettingsScreen({ embed }) {
     if (trip) openEdit(trip);
   }, [route.params?.editTripId, trips.length]);
 
+  /** 화면에서 고친 날만 저장한다 */
+  async function saveDayLocations(tripId, edits) {
+    if (!Object.keys(edits).length) return;
+    for (const day of await api.schedules(tripId)) {
+      if (edits[day.date]) await api.setDayLocation(day.id, edits[day.date]);
+    }
+  }
+
   async function save() {
     const start = parseDate(form.startDate);
     const end = parseDate(form.endDate);
     if (!form.title.trim()) return Alert.alert('여행 이름을 입력해 주세요.');
     if (!parseCountries(form.country).length) return Alert.alert('국가를 하나 이상 선택해 주세요.');
-    if (!start || !end) return Alert.alert('날짜를 확인해 주세요', '출발·도착일을 2026-10-01 형식으로 입력해 주세요.');
+    if (!start || !end) return Alert.alert('날짜를 확인해 주세요', `출발·도착일을 ${EXAMPLE_START} 형식으로 입력해 주세요.`);
     if (end < start) return Alert.alert('도착일이 출발일보다 빨라요', '기간을 다시 확인해 주세요.');
     setSaving(true);
     try {
@@ -314,13 +321,19 @@ export default function SettingsScreen({ embed }) {
       let created = null;
       if (form.id) await api.updateTrip(form.id, body);
       else created = await api.createTrip(body);
+      // 날짜 칸은 여행을 저장해야 생기므로 위치는 그다음에 넣는다
+      try {
+        await saveDayLocations(form.id || created.id, form.placeEdits);
+      } catch (error) {
+        Alert.alert('여행은 저장했어요', `날짜별 위치는 저장하지 못했어요. ${error.message || ''}`);
+      }
       setSheetOpen(false);
       setStatus(isNew ? '새 여행을 만들었어요.' : '여행 정보를 저장했어요.');
       await refreshGuide();
-      // 새 여행을 만들었다면 바로 일정 등록 화면으로 안내한다
+      // 새 여행을 만들었다면 바로 일정 등록 화면으로 안내한다 (탭을 새로 쌓지 않고 되돌아간다)
       if (isNew && created?.id) {
         selectTrip(created.id);
-        navigation.navigate('Tabs', { screen: '여행', params: { section: 'schedule' } });
+        navigation.popTo('Tabs', { screen: TAB_ROUTES.today });
       }
     } catch (error) {
       Alert.alert('저장 실패', error.message);
@@ -394,35 +407,24 @@ export default function SettingsScreen({ embed }) {
   }
 
   return (
-    <Screen scroll inHub={embed} contentStyle={styles.body}>
-      {!embed && navigation.canGoBack() ? (
-        <Pressable onPress={() => navigation.goBack()} style={styles.back} accessibilityRole="button" accessibilityLabel="뒤로">
-          <Icon name="chevron-back" size={22} color={colors.ink} />
-          <Text style={styles.backText}>뒤로</Text>
-        </Pressable>
-      ) : null}
+    <Screen scroll tabBar={false} contentStyle={styles.body} footer={<ActionBar addLabel="새 여행" onAdd={openNew} />}>
+      <BackHeader title="여행 관리·설정" />
 
-      <View style={styles.sectionHead}>
-        <Text style={styles.sectionTitle}>내 여행</Text>
-        <Pressable onPress={openNew} style={styles.newBtn} accessibilityRole="button" accessibilityLabel="새 여행">
-          <Icon name="add" size={16} color="#fff" />
-          <Text style={styles.newText}>새 여행</Text>
-        </Pressable>
-      </View>
+      <Text style={styles.sectionTitle}>내 여행</Text>
 
       {trips.length > SEARCH_FROM ? (
         <View style={styles.tripSearch}>
-          <Icon name="search" size={18} color={colors.faint} />
+          <Icon name="search" size={18} color={colors.sub} />
           <TextInput
             style={styles.tripSearchInput}
             value={tripQuery}
             onChangeText={setTripQuery}
             placeholder="여행 이름·나라·도시 검색"
-            placeholderTextColor={colors.faint}
+            placeholderTextColor={colors.sub}
           />
           {tripQuery ? (
-            <Pressable onPress={() => setTripQuery('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="검색어 지우기">
-              <Icon name="close-circle" size={18} color={colors.faint} />
+            <Pressable onPress={() => setTripQuery('')} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="검색어 지우기">
+              <Icon name="close-circle" size={20} color={colors.sub} />
             </Pressable>
           ) : null}
         </View>
@@ -445,7 +447,7 @@ export default function SettingsScreen({ embed }) {
                 <Text style={styles.doneTitle}>다녀온 여행</Text>
                 <Text style={styles.doneCount}>{doneTrips.length}</Text>
                 <View style={styles.flex1} />
-                {q ? null : <Icon name={doneExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />}
+                {q ? null : <Icon name={doneExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.sub} />}
               </Pressable>
               {doneExpanded ? doneTrips.map(renderTrip) : null}
             </>
@@ -454,14 +456,8 @@ export default function SettingsScreen({ embed }) {
           {q && !activeTrips.length && !doneTrips.length ? <Text style={styles.noTrip}>검색 결과가 없어요.</Text> : null}
         </>
       ) : (
-        <View style={styles.emptyCard}>
-          <Icon name="airplane-outline" size={28} color={colors.accent} />
-          <Text style={styles.emptyTitle}>아직 등록된 여행이 없어요</Text>
-          <Text style={styles.emptyText}>이름·국가·기간만 입력하면 일차별 일정 칸이 자동으로 만들어져요.</Text>
-          <Pressable onPress={openNew} style={styles.emptyBtn} accessibilityRole="button">
-            <Icon name="add" size={18} color="#fff" />
-            <Text style={styles.newText}>첫 여행 만들기</Text>
-          </Pressable>
+        <View style={styles.empty}>
+          <Text style={type.body}>아직 등록된 여행이 없어요. 이름·국가·기간만 입력하면 일차별 일정 칸이 만들어져요.</Text>
         </View>
       )}
 
@@ -480,9 +476,9 @@ export default function SettingsScreen({ embed }) {
 
       <Text style={[styles.sectionTitle, styles.sectionGap]}>정보</Text>
       <View style={styles.group}>
-        <Row icon="cloud-outline" label="서버" value="Supabase" />
         <Row icon="phone-portrait-outline" label="사진 원본" value="이 기기에만 저장" />
-        <Row icon="information-circle-outline" label="앱 버전" value={APP_VERSION_LABEL} last />
+        <Row icon="information-circle-outline" label="앱 버전" value={APP_VERSION_LABEL} />
+        <Row icon="resize-outline" label="화면 크기" value={`${Math.round(layout.width)}×${Math.round(layout.height)} · 글자 ${layout.scale}배`} last />
       </View>
 
       <Modal visible={pwOpen} animationType="slide" onRequestClose={() => setPwOpen(false)}>
@@ -495,77 +491,56 @@ export default function SettingsScreen({ embed }) {
         />
       </Modal>
 
-      <TripSheet visible={sheetOpen} form={form} setForm={setForm} saving={saving} onSave={save} onDelete={confirmDelete} onClose={() => setSheetOpen(false)} />
+      <TripSheet visible={sheetOpen} form={form} setForm={setForm} savedDays={data.schedules[form.id] || []} saving={saving} onSave={save} onDelete={confirmDelete} onClose={() => setSheetOpen(false)} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space.md },
+  body: { gap: space.sm },
   flex1: { flex: 1 },
-  disabled: { opacity: 0.5 },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  backText: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  status: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.control, backgroundColor: colors.forestSoft },
-  statusText: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.forest },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, letterSpacing: -0.3 },
-  sectionGap: { marginTop: space.md },
-  newBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: space.md, height: 36, borderRadius: radius.pill, backgroundColor: colors.accent },
-  newText: { fontSize: 13, fontWeight: '700', color: '#fff' },
-  trip: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  tripDone: { backgroundColor: colors.surfaceTint },
-  tripSearch: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, height: 44, borderRadius: radius.control, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  tripSearchInput: { flex: 1, fontSize: 15, color: colors.ink, paddingVertical: 0 },
-  doneHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm, paddingVertical: space.sm },
-  doneTitle: { fontSize: 14, fontWeight: '800', color: colors.muted },
-  doneCount: { fontSize: 12, fontWeight: '800', color: colors.muted, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
-  noTrip: { textAlign: 'center', color: colors.muted, fontSize: 14, paddingVertical: space.lg },
-  flagBox: { width: 48, height: 48, borderRadius: 14, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
-  flag: { fontSize: 24 },
-  tripTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
-  tripMeta: { fontSize: 12, color: colors.muted, marginTop: 3 },
-  stateTag: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-  stateLive: { backgroundColor: colors.tram },
-  stateDone: { backgroundColor: colors.surfaceMuted },
-  stateText: { fontSize: 11, fontWeight: '800', color: colors.accentDark },
-  stateTextLive: { color: colors.navy },
-  emptyCard: { alignItems: 'center', gap: space.sm, padding: space.xl, borderRadius: radius.sheet, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' },
-  emptyText: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 20 },
-  emptyBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.sm, paddingHorizontal: space.xl, height: 46, borderRadius: radius.pill, backgroundColor: colors.accent },
-  group: { borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 14, paddingHorizontal: space.lg },
-  rowLine: { borderBottomWidth: 1, borderBottomColor: colors.line },
-  rowPressed: { backgroundColor: colors.surfaceTint },
-  rowIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  rowIconDanger: { backgroundColor: '#FBE4E1' },
-  rowLabel: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.ink },
-  rowValue: { flexShrink: 1, maxWidth: '50%', fontSize: 13, color: colors.muted },
+  sectionTitle: { ...type.section },
+  sectionGap: { marginTop: space.lg },
+  trip: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 64, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: colors.hair },
+  tripSearch: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.md, minHeight: 48, borderRadius: radius.input, borderWidth: 1, borderColor: colors.control },
+  tripSearchInput: { flex: 1, alignSelf: 'stretch', minHeight: 48, fontSize: 17, color: colors.ink },
+  iconBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  doneHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 },
+  doneTitle: { fontSize: 15, fontWeight: '700', color: colors.sub },
+  doneCount: { ...type.caption },
+  noTrip: { ...type.meta, paddingVertical: space.lg },
+  flag: { fontSize: 26 },
+  tripTitle: { fontSize: 17, fontWeight: '600', color: colors.ink },
+  tripMeta: { ...type.caption, marginTop: 2 },
+  stateTag: { paddingHorizontal: space.sm, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.soft },
+  stateLive: { backgroundColor: colors.next },
+  stateDone: { backgroundColor: colors.soft },
+  stateText: { fontSize: 13, fontWeight: '700', color: colors.cobalt },
+  stateTextLive: { color: colors.ink },
+  empty: { gap: space.lg, paddingVertical: space.lg, alignItems: 'flex-start' },
+  group: { borderTopWidth: 1, borderTopColor: colors.hair, borderBottomWidth: 1, borderBottomColor: colors.hair },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: colors.hair },
+  rowPressed: { backgroundColor: colors.soft },
+  rowLabel: { flex: 1, fontSize: 17, color: colors.ink },
+  rowDanger: { color: colors.danger },
+  rowValue: { flexShrink: 1, maxWidth: '50%', fontSize: 13, color: colors.sub },
 
   sheet: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.lg, gap: space.md },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sheetClose: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  sheetTitle: { fontSize: 18, fontWeight: '800', color: colors.ink },
+  sheetClose: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  sheetTitle: { ...type.section },
   sheetBody: { gap: space.xl, paddingBottom: space.xl },
   field: { gap: space.sm },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  label: { fontSize: 13, fontWeight: '700', color: colors.muted },
-  duration: { fontSize: 13, fontWeight: '800', color: colors.accent },
-  input: { height: 50, paddingHorizontal: space.md, borderRadius: radius.control, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, fontSize: 16, color: colors.ink },
+  label: { ...type.caption },
+  duration: { fontSize: 13, fontWeight: '700', color: colors.cobalt },
+  input: { minHeight: 52, paddingHorizontal: space.md, borderRadius: radius.input, borderWidth: 1, borderColor: colors.control, fontSize: 17, color: colors.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  chipOn: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-  chipText: { fontSize: 13, fontWeight: '700', color: colors.ink },
-  chipTextOn: { color: colors.accentDark },
   countryBox: { gap: space.sm },
   dates: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   dateBox: { flex: 1, gap: 4 },
-  dateLabel: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  dateInput: { height: 50, paddingHorizontal: space.md, borderRadius: radius.control, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, fontSize: 16, fontWeight: '700', color: colors.ink, textAlign: 'center' },
-  hint: { fontSize: 12, color: colors.muted, lineHeight: 17 },
-  deleteBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: radius.control, backgroundColor: '#FBE4E1' },
-  deleteText: { fontSize: 15, fontWeight: '700', color: colors.danger },
-  saveBtn: { height: 54, borderRadius: radius.control, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  saveText: { fontSize: 16, fontWeight: '800', color: '#fff' }
+  dateLabel: { ...type.caption },
+  dateInput: { minHeight: 52, paddingHorizontal: space.md, borderRadius: radius.input, borderWidth: 1, borderColor: colors.control, fontSize: 17, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  hint: { ...type.caption }
 });

@@ -24,8 +24,8 @@ function AddPill({ state }) {
   }
   return (
     <View style={[styles.pill, styles.pillAdd]}>
-      <Icon name="add" size={14} color="#fff" />
-      <Text style={[styles.pillText, { color: '#fff' }]}>담기</Text>
+      <Icon name="add" size={14} color={colors.onAccent} />
+      <Text style={[styles.pillText, { color: colors.onAccent }]}>담기</Text>
     </View>
   );
 }
@@ -36,7 +36,7 @@ function AddPill({ state }) {
  * - 내 장소: 검색해서 담기, 없으면 바로 만들기
  * 삭제는 여기서 바로 하지 않고 onDelete 로 넘겨, 일정 저장 때 한 번만 확인한다.
  */
-export default function PlacePicker({ visible, onClose, onPick, onDelete, onUndoDelete, addedCount, addedIds, pendingDelete, tripCountry }) {
+export default function PlacePicker({ visible, onClose, onPick, onDelete, onUndoDelete, addedCount, addedIds, pendingDelete, tripCountry, focusCountry = '', focusCity = '' }) {
   const insets = useSafeAreaInsets();
   const [source, setSource] = useState('mine');
   const [query, setQuery] = useState('');
@@ -117,10 +117,15 @@ export default function PlacePicker({ visible, onClose, onPick, onDelete, onUndo
         const rows = list || [];
         setCatCountries(rows);
         const withData = tripCodes.find((c) => rows.some((x) => x.country === c));
-        setCatCountry(withData || tripCodes[0] || '');
+        setCatCountry(focusCountry || withData || tripCodes[0] || '');
       })
       .catch(() => {});
   }, [visible, source]);
+
+  // 그날 고른 나라로 시작한다
+  useEffect(() => {
+    if (visible && focusCountry) setCatCountry(focusCountry);
+  }, [visible, focusCountry]);
 
   useEffect(() => {
     setCatCity('');
@@ -130,13 +135,15 @@ export default function PlacePicker({ visible, onClose, onPick, onDelete, onUndo
     api
       .catalogCities(catCountry)
       .then((list) => {
-        if (!cancelled) setCatCities(list || []);
+        if (cancelled) return;
+        setCatCities(list || []);
+        if (catCountry === focusCountry && (list || []).includes(focusCity)) setCatCity(focusCity);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [visible, source, catCountry]);
+  }, [visible, source, catCountry, focusCountry, focusCity]);
 
   useEffect(() => {
     if (!visible || source !== 'catalog') return undefined;
@@ -379,7 +386,7 @@ export default function PlacePicker({ visible, onClose, onPick, onDelete, onUndo
             returnKeyType="search"
           />
           {query ? (
-            <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="검색어 지우기">
+            <Pressable onPress={() => setQuery('')} style={styles.iconTouch} accessibilityRole="button" accessibilityLabel="검색어 지우기">
               <Icon name="close-circle" size={18} color={colors.faint} />
             </Pressable>
           ) : null}
@@ -607,7 +614,7 @@ export default function PlacePicker({ visible, onClose, onPick, onDelete, onUndo
               {pendingIds.size ? (
                 <View style={styles.undoBar}>
                   <Text style={styles.undoText}>{pendingIds.size}곳 삭제 예정 · 일정을 저장하면 삭제돼요</Text>
-                  <Pressable onPress={onUndoDelete} hitSlop={8} accessibilityRole="button">
+                  <Pressable onPress={onUndoDelete} style={styles.linkTouch} accessibilityRole="button">
                     <Text style={styles.undoBtn}>되돌리기</Text>
                   </Pressable>
                 </View>
@@ -631,7 +638,7 @@ export default function PlacePicker({ visible, onClose, onPick, onDelete, onUndo
                       autoFocus
                     />
                     <Pressable onPress={() => runGeoSearch()} disabled={geoBusy || !geoQuery.trim()} style={[styles.geoBtn, (geoBusy || !geoQuery.trim()) && styles.dimBtn]} accessibilityRole="button" accessibilityLabel="위치 검색">
-                      {geoBusy ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="search" size={18} color="#fff" />}
+                      {geoBusy ? <ActivityIndicator size="small" color={colors.onAccent} /> : <Icon name="search" size={18} color={colors.onAccent} />}
                     </Pressable>
                   </View>
 
@@ -667,7 +674,7 @@ export default function PlacePicker({ visible, onClose, onPick, onDelete, onUndo
                         <Icon name="checkmark-circle" size={20} color={colors.forest} />
                         <Text style={styles.chosenTitle}>위치를 확인했어요</Text>
                         <View style={styles.flex1} />
-                        <Pressable onPress={() => setChosen(null)} hitSlop={8} accessibilityRole="button">
+                        <Pressable onPress={() => setChosen(null)} style={styles.linkTouch} accessibilityRole="button">
                           <Text style={styles.chosenRetry}>다시 찾기</Text>
                         </Pressable>
                       </View>
@@ -732,11 +739,11 @@ export default function PlacePicker({ visible, onClose, onPick, onDelete, onUndo
                 const meta = categoryMeta[place.category] || categoryMeta.SIGHT;
                 const added = addedIds.has(place.id);
                 return (
+                  <View key={place.id} style={[styles.row, added && styles.rowAdded]}>
                   <Pressable
-                    key={place.id}
                     onPress={() => onPick(place)}
                     disabled={added}
-                    style={({ pressed }) => [styles.row, added && styles.rowAdded, pressed && styles.rowPressed]}
+                    style={({ pressed }) => [styles.rowMain, pressed && styles.rowPressed]}
                     accessibilityRole="button"
                     accessibilityLabel={`${place.name} 일정에 담기`}
                   >
@@ -752,12 +759,13 @@ export default function PlacePicker({ visible, onClose, onPick, onDelete, onUndo
                       </Text>
                     </View>
                     <AddPill state={added ? 'added' : 'add'} />
+                  </Pressable>
                     {!added ? (
-                      <Pressable onPress={() => onDelete(place)} hitSlop={8} style={styles.delBtn} accessibilityRole="button" accessibilityLabel={`${place.name} 삭제`}>
+                      <Pressable onPress={() => onDelete(place)} style={styles.delBtn} accessibilityRole="button" accessibilityLabel={`${place.name} 삭제`}>
                         <Icon name="trash-outline" size={17} color={colors.muted} />
                       </Pressable>
                     ) : null}
-                  </Pressable>
+                  </View>
                 );
               })}
               {!loadingPlaces && !filtered.length && !creating ? (
@@ -784,39 +792,39 @@ const styles = StyleSheet.create({
   noGrow: { flexGrow: 0 },
   sheet: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.lg, gap: space.md },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 22, fontWeight: '800', color: colors.ink },
-  closeBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 20, fontWeight: '800', color: colors.ink },
+  closeBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   tabs: { flexDirection: 'row', padding: 4, gap: 4, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
-  tab: { flex: 1, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: colors.card },
-  tabText: { fontSize: 14, fontWeight: '700', color: colors.muted },
+  tabText: { fontSize: 15, fontWeight: '700', color: colors.muted },
   tabTextOn: { color: colors.accentDark },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, height: 48, borderRadius: radius.control, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  searchSm: { height: 42 },
-  searchInput: { flex: 1, fontSize: 15, color: colors.ink, paddingVertical: 0 },
+  searchSm: { height: 48 },
+  searchInput: { flex: 1, alignSelf: 'stretch', minHeight: 48, fontSize: 15, color: colors.ink, paddingVertical: 0 },
 
   list: { gap: space.md, paddingBottom: space.lg },
   chips: { gap: space.sm, paddingRight: space.lg, alignItems: 'center' },
-  chip: { paddingHorizontal: space.md, height: 38, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  chip: { paddingHorizontal: space.md, height: 48, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   chipRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   chipOn: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-  chipText: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  chipText: { fontSize: 15, fontWeight: '700', color: colors.ink },
   chipTextOn: { color: colors.accentDark },
   dim: { color: colors.faint },
   webError: { color: colors.danger, fontSize: 13, lineHeight: 19, paddingHorizontal: space.xs },
-  cityChip: { paddingHorizontal: space.md, height: 34, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
+  cityChip: { paddingHorizontal: space.md, height: 48, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
   cityChipOn: { backgroundColor: colors.accent },
   cityText: { fontSize: 13, fontWeight: '700', color: colors.muted },
-  cityTextOn: { color: '#fff' },
-  catChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: space.md, height: 34, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
+  cityTextOn: { color: colors.onAccent },
+  catChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: space.md, height: 48, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   catChipOn: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
   catChipText: { fontSize: 13, fontWeight: '700', color: colors.ink },
 
   otherPanel: { gap: space.sm, padding: space.sm, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   otherList: { maxHeight: 240 },
-  otherRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 12, paddingHorizontal: space.sm, borderRadius: radius.control },
+  otherRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, paddingHorizontal: space.sm, borderRadius: radius.control },
   otherName: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.ink },
-  otherCount: { fontSize: 12, fontWeight: '700', color: colors.muted },
+  otherCount: { fontSize: 13, fontWeight: '700', color: colors.muted },
 
   group: { gap: space.sm },
   groupHead: { fontSize: 15, fontWeight: '800', color: colors.ink, marginTop: space.xs },
@@ -824,61 +832,64 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, minHeight: 64, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   rowAdded: { backgroundColor: colors.surfaceTint },
   rowPressed: { backgroundColor: colors.surfaceTint },
+  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48 },
+  iconTouch: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', marginRight: -space.md },
+  linkTouch: { minHeight: 48, minWidth: 48, justifyContent: 'center' },
   catIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  rowName: { fontSize: 16, fontWeight: '700', color: colors.ink, letterSpacing: -0.2 },
-  rowSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  rowName: { fontSize: 17, fontWeight: '700', color: colors.ink, letterSpacing: -0.2 },
+  rowSub: { fontSize: 13, color: colors.muted, marginTop: 2 },
   rowMemo: { fontSize: 13, color: colors.muted, marginTop: 4, lineHeight: 18 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 12, height: 32, borderRadius: radius.pill },
   pillAdd: { backgroundColor: colors.accent },
   pillDone: { backgroundColor: colors.forestSoft },
   pillText: { fontSize: 13, fontWeight: '800' },
-  delBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  delBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 
   loader: { marginVertical: space.lg },
   emptyBox: { alignItems: 'center', gap: 6, paddingVertical: space.xl },
-  emptyTitle: { fontSize: 16, fontWeight: '800', color: colors.ink, textAlign: 'center' },
-  empty: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 20 },
-  createRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: radius.control, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accent },
-  createRowText: { fontSize: 14, fontWeight: '700', color: colors.accent, flexShrink: 1 },
+  emptyTitle: { fontSize: 17, fontWeight: '800', color: colors.ink, textAlign: 'center' },
+  empty: { fontSize: 15, color: colors.muted, textAlign: 'center', lineHeight: 20 },
+  createRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: radius.control, backgroundColor: colors.soft },
+  createRowText: { fontSize: 15, fontWeight: '700', color: colors.accent, flexShrink: 1 },
 
   undoBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, padding: space.md, borderRadius: radius.control, backgroundColor: colors.tramSoft },
   undoText: { flex: 1, fontSize: 13, color: colors.ink, lineHeight: 18 },
-  undoBtn: { fontSize: 14, fontWeight: '800', color: colors.accent },
+  undoBtn: { fontSize: 15, fontWeight: '800', color: colors.accent },
 
-  newPlace: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.control, backgroundColor: colors.accentSoft },
-  newPlaceText: { flexShrink: 1, fontSize: 14, fontWeight: '700', color: colors.accent },
+  newPlace: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, padding: space.md, borderRadius: radius.control, backgroundColor: colors.accentSoft },
+  newPlaceText: { flexShrink: 1, fontSize: 15, fontWeight: '700', color: colors.accent },
   createBox: { gap: space.sm, padding: space.md, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  createTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
-  input: { height: 46, paddingHorizontal: space.md, borderRadius: radius.control, backgroundColor: colors.surfaceMuted, fontSize: 15, color: colors.ink },
+  createTitle: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  input: { height: 48, paddingHorizontal: space.md, borderRadius: radius.control, backgroundColor: colors.surfaceMuted, fontSize: 15, color: colors.ink },
   catRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  catPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
+  catPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, minHeight: 48, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
   catPillText: { fontSize: 13, fontWeight: '700', color: colors.ink },
-  hint: { fontSize: 12, color: colors.muted, lineHeight: 17 },
+  hint: { fontSize: 13, color: colors.muted, lineHeight: 17 },
   stepLabel: { fontSize: 13, fontWeight: '800', color: colors.accentDark, marginTop: space.xs },
   geoRow: { flexDirection: 'row', gap: space.sm },
-  geoBtn: { width: 46, height: 46, borderRadius: radius.control, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  geoBtn: { width: 48, height: 48, borderRadius: radius.control, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   geoError: { fontSize: 13, fontWeight: '600', color: colors.danger, lineHeight: 18 },
   geoItem: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: 8, paddingHorizontal: space.sm, borderRadius: radius.control, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   geoItemOn: { backgroundColor: colors.accentSoft },
   geoPin: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   geoName: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  geoAddr: { fontSize: 12, color: colors.muted, lineHeight: 17 },
+  geoAddr: { fontSize: 13, color: colors.muted, lineHeight: 17 },
   chosenBox: { gap: 4, padding: space.md, borderRadius: radius.card, backgroundColor: colors.forestSoft },
   chosenHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  chosenTitle: { fontSize: 14, fontWeight: '800', color: colors.forestInk },
+  chosenTitle: { fontSize: 15, fontWeight: '800', color: colors.forestInk },
   chosenRetry: { fontSize: 13, fontWeight: '700', color: colors.accentDark },
-  chosenName: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 2 },
-  chosenCoord: { fontSize: 12, fontWeight: '600', color: colors.forestInk, fontVariant: ['tabular-nums'] },
+  chosenName: { fontSize: 17, fontWeight: '800', color: colors.ink, marginTop: 2 },
+  chosenCoord: { fontSize: 13, fontWeight: '600', color: colors.forestInk, fontVariant: ['tabular-nums'] },
   mapBox: { height: 220, borderRadius: radius.control, overflow: 'hidden', marginTop: space.xs },
-  noLoc: { alignSelf: 'center', paddingVertical: space.sm },
+  noLoc: { alignSelf: 'center', minHeight: 48, justifyContent: 'center' },
   noLocText: { fontSize: 13, fontWeight: '700', color: colors.muted, textDecorationLine: 'underline' },
   btnRow: { flexDirection: 'row', gap: space.sm, justifyContent: 'flex-end' },
-  btnGhost: { paddingHorizontal: space.lg, height: 44, borderRadius: radius.control, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
-  btnGhostText: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  btnPrimary: { paddingHorizontal: space.lg, height: 44, borderRadius: radius.control, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  btnPrimaryText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  btnGhost: { paddingHorizontal: space.lg, height: 48, borderRadius: radius.control, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
+  btnGhostText: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  btnPrimary: { paddingHorizontal: space.lg, height: 48, borderRadius: radius.control, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  btnPrimaryText: { fontSize: 15, fontWeight: '700', color: colors.onAccent },
   dimBtn: { opacity: 0.5 },
 
   doneBtn: { height: 52, borderRadius: radius.control, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  doneText: { fontSize: 16, fontWeight: '800', color: '#fff' }
+  doneText: { fontSize: 17, fontWeight: '800', color: colors.onAccent }
 });

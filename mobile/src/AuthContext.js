@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { offlineSession, sessionAfterCheck, sessionAfterEvent } from './offlineAuth';
 import { supabase } from './supabase';
 
 const AuthContext = createContext(null);
@@ -44,20 +46,34 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      const result = sessionAfterEvent(event, next);
+      if (result === undefined) return;
+      setSession(result);
+      if (!result) setMustChangePassword(false);
+    });
+
+    (async () => {
+      // 이전에 로그인한 기록이 있으면 서버 확인을 기다리지 않고 바로 연다 (현지에서 연결이 안 돼도 볼 수 있게)
+      const saved = offlineSession(await AsyncStorage.getItem(supabase.auth.storageKey).catch(() => null));
       if (!active) return;
-      setSession(data.session);
-      if (data.session) refreshPasswordFlag();
+      if (saved) {
+        setSession((current) => current ?? saved);
+        setLoading(false);
+      }
+      const { data, error } = await supabase.auth
+        .getSession()
+        .catch(() => ({ data: { session: null }, error: { name: 'AuthRetryableFetchError' } }));
+      if (!active) return;
+      setSession(sessionAfterCheck({ session: data.session, error }, saved));
       setLoading(false);
+      if (data.session) refreshPasswordFlag();
       if (data.session && !openLogged) {
         openLogged = true;
         logAccess('app_open');
       }
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-      if (!next) setMustChangePassword(false);
-    });
+    })();
+
     return () => {
       active = false;
       sub.subscription.unsubscribe();

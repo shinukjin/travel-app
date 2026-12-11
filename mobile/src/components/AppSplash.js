@@ -118,15 +118,15 @@ export function AppSplash({ ready }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
+  root: { flex: 1, backgroundColor: colors.splash, alignItems: 'center', justifyContent: 'center' },
   overlay: { ...StyleSheet.absoluteFillObject, zIndex: 100, elevation: 100 },
   logo: { width: LOGO_SIZE, height: LOGO_SIZE },
   copy: { position: 'absolute', left: 0, right: 0, top: '50%', marginTop: LOGO_SIZE / 2 + 28, alignItems: 'center', gap: 6 },
-  title: { fontSize: 26, fontWeight: '800', color: '#fff', letterSpacing: -0.5 },
-  tagline: { fontSize: 14, fontWeight: '500', color: 'rgba(255,255,255,0.65)' },
+  title: { fontSize: 26, fontWeight: '700', color: colors.onAccent, letterSpacing: -0.5 },
+  tagline: { fontSize: 15, color: colors.onDarkSub },
   loading: { position: 'absolute', bottom: 72, alignItems: 'center', gap: 12 },
   dots: { flexDirection: 'row', gap: 8, height: 14, alignItems: 'center' },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.tram },
-  loadingText: { fontSize: 13, fontWeight: '500', color: 'rgba(255,255,255,0.55)' },
-  version: { position: 'absolute', bottom: 28, fontSize: 12, fontWeight: '500', color: 'rgba(255,255,255,0.4)' }
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.next },
+  loadingText: { fontSize: 13, color: colors.onDarkSub },
+  version: { position: 'absolute', bottom: 28, fontSize: 13, color: colors.onDarkSub }
 });

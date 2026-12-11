@@ -9,25 +9,24 @@ export const FONT_FILES = {
   'Pretendard-ExtraBold': require('../assets/fonts/Pretendard-ExtraBold.otf')
 };
 
+/** 화면은 400 / 600 / 700 세 단계만 쓴다 — 옛 500·800·900 값도 가까운 단계로 맞춘다 */
 const BY_WEIGHT = {
   100: 'Pretendard-Regular',
   200: 'Pretendard-Regular',
   300: 'Pretendard-Regular',
   400: 'Pretendard-Regular',
   normal: 'Pretendard-Regular',
-  500: 'Pretendard-Medium',
+  500: 'Pretendard-Regular',
   600: 'Pretendard-SemiBold',
   700: 'Pretendard-Bold',
   bold: 'Pretendard-Bold',
-  800: 'Pretendard-ExtraBold',
-  900: 'Pretendard-ExtraBold'
+  800: 'Pretendard-Bold',
+  900: 'Pretendard-Bold'
 };
 
 /** style의 fontWeight를 폰트 파일(family)로 바꿔 반환 */
 export function withFont(style) {
   const flat = StyleSheet.flatten(style) || {};
-  let family = BY_WEIGHT[String(flat.fontWeight ?? 400)] || 'Pretendard-Regular';
-  // 작은 글씨의 800은 Bold로 (가독성) — 큰 제목만 ExtraBold
-  if (family === 'Pretendard-ExtraBold' && (flat.fontSize ?? 14) < 20) family = 'Pretendard-Bold';
+  const family = BY_WEIGHT[String(flat.fontWeight ?? 400)] || 'Pretendard-Regular';
   return [flat, { fontFamily: family, fontWeight: 'normal' }];
 }

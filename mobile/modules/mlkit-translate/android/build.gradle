@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.mlkittranslate'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.mlkittranslate"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  // 구글 ML Kit 기기 번역 (키 등록 없음, 언어팩은 처음 쓸 때 내려받는다)
+  implementation 'com.google.mlkit:translate:17.0.3'
+}

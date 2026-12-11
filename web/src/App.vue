@@ -4,14 +4,10 @@
   <div v-else class="shell">
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-mark">HG</span>
-        <div>
-          <strong>Honeymoon Guide</strong>
-          <span>여행 준비 웹</span>
-        </div>
+        <strong>Honeymoon</strong>
+        <span class="brand-sub">Guide</span>
       </div>
 
-      <p class="nav-group">콘텐츠</p>
       <nav>
         <RouterLink to="/" active-class="" exact-active-class="router-link-active">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
@@ -40,8 +36,8 @@
       </nav>
 
       <div class="sidebar-foot">
-        <span class="env">{{ isLocal ? 'LOCAL' : 'LIVE' }}</span>
-        <span>Supabase</span>
+        <span class="foot-dot"></span>
+        <span>{{ isLocal ? 'LOCAL' : 'LIVE' }} · Supabase</span>
       </div>
     </aside>
 
@@ -49,13 +45,16 @@
       <header class="topbar">
         <div class="topbar-title">{{ route.meta.title || '여행 가이드' }}</div>
         <div class="topbar-user">
-          <span class="topbar-meta">{{ session?.user?.email }}</span>
           <RouterLink class="btn ghost sm" to="/password">비밀번호 변경</RouterLink>
           <button type="button" class="ghost sm" @click="logout">로그아웃</button>
         </div>
       </header>
       <main class="page">
-        <RouterView />
+        <RouterView v-slot="{ Component, route: currentRoute }">
+          <Transition name="page-fade" mode="out-in">
+            <component :is="Component" :key="currentRoute.path" />
+          </Transition>
+        </RouterView>
       </main>
     </div>
   </div>
@@ -63,7 +62,7 @@
 
 <script setup>
 import { useRoute, useRouter } from 'vue-router';
-import { session, signOut } from './auth';
+import { signOut } from './auth';
 
 const route = useRoute();
 const router = useRouter();

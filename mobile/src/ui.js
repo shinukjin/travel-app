@@ -1,27 +1,29 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from './Text';
+import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { countryLabels } from './countries';
 import { travelLeg } from './route';
 import { useLayout } from './layout';
-import { colors, contentPad, formatRange, formatWeek, radius, shadow, space, type } from './theme';
+import { colors, contentPad, formatRange, radius, space, TAB_BAR_BASE, TOUCH, type } from './theme';
 
 export function Icon({ name, size = 20, color = colors.ink }) {
-  return <Ionicons name={name} size={size} color={color} />;
+  const { scale } = useLayout();
+  return <Ionicons name={name} size={size * scale} color={color} />;
 }
 
+/** 장소 사이 이동 시간·거리 (직선거리 추정). 누르면 경로가 열린다 */
 export function TravelLeg({ from, to }) {
   const leg = travelLeg(from, to);
   if (!leg) return null;
   return (
     <Pressable
       onPress={() => Linking.openURL(leg.url)}
-      style={styles.leg}
+      style={({ pressed }) => [styles.leg, pressed && styles.pressed]}
       accessibilityRole="button"
       accessibilityLabel={`${leg.label} 길찾기`}
     >
-      <Icon name={leg.walk ? 'walk' : 'car'} size={14} color={colors.muted} />
+      <Icon name={leg.walk ? 'walk-outline' : 'car-outline'} size={16} color={colors.sub} />
       <Text style={styles.legLabel}>{leg.label}</Text>
       <Text style={styles.legLink}>길찾기</Text>
     </Pressable>
@@ -32,19 +34,46 @@ export function shortTitle(title) {
   return String(title || '').replace(/\s*신혼여행\s*$/, '') || title;
 }
 
-export function Screen({ children, scroll = false, contentStyle, style, inHub = false, fullBleed = false, ...rest }) {
+/**
+ * 화면 틀. tabBar=false 는 하단 탭이 없는 Stack 화면, inHub 는 위에 이미 헤더가 있는 경우.
+ */
+export function Screen({ children, scroll = false, contentStyle, style, inHub = false, fullBleed = false, tabBar = true, scrollRef, footer, ...rest }) {
   const insets = useSafeAreaInsets();
   const layout = useLayout();
   const gutter = fullBleed ? space.lg : layout.gutter;
-  const pad = contentPad(insets.bottom, inHub ? 0 : insets.top, gutter);
+  const pad = contentPad(insets.bottom, inHub ? 0 : insets.top, gutter, tabBar);
   const frame =
     fullBleed || layout.width <= layout.contentMaxWidth
       ? null
       : { maxWidth: layout.contentMaxWidth, width: '100%', alignSelf: 'center' };
-  const layoutStyle = inHub ? [styles.screen, styles.screenInHub, style] : [styles.screen, style];
+  const layoutStyle = [styles.screen, style];
+  if (scroll && footer !== undefined) {
+    // footer 는 내용 길이와 상관없이 하단 탭 바로 위에 고정한다
+    return (
+      <View style={layoutStyle}>
+        <ScrollView
+          ref={scrollRef}
+          style={styles.screen}
+          contentContainerStyle={[pad, frame, styles.gap, footer && styles.aboveFooter, contentStyle]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled
+          {...rest}
+        >
+          {children}
+        </ScrollView>
+        {footer ? (
+          <View style={[styles.footer, frame, { paddingHorizontal: gutter, marginBottom: tabBar ? TAB_BAR_BASE + insets.bottom : insets.bottom }]}>
+            {footer}
+          </View>
+        ) : null}
+      </View>
+    );
+  }
   if (scroll) {
     return (
       <ScrollView
+        ref={scrollRef}
         style={layoutStyle}
         contentContainerStyle={[pad, frame, styles.gap, contentStyle]}
         showsVerticalScrollIndicator={false}
@@ -56,9 +85,125 @@ export function Screen({ children, scroll = false, contentStyle, style, inHub = 
       </ScrollView>
     );
   }
+  return <View style={[layoutStyle, pad, frame, styles.gap, contentStyle]}>{children}</View>;
+}
+
+/** 뒤로 버튼과 화면 제목 */
+export function BackHeader({ title }) {
+  const navigation = useNavigation();
   return (
-    <View style={[layoutStyle, pad, frame, styles.gap, contentStyle]}>
+    <View style={styles.backRow}>
+      <Pressable
+        onPress={() => navigation.goBack()}
+        style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel="뒤로"
+      >
+        <Icon name="chevron-back" size={24} color={colors.ink} />
+      </Pressable>
+      {title ? (
+        <Text style={styles.backTitle} numberOfLines={1}>
+          {title}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** 카드로 감싸지 않는 목록 줄 (최소 60) */
+export function ListRow({ icon, title, sub, right, onPress, accessibilityLabel }) {
+  const body = (
+    <>
+      {icon ? <Icon name={icon} size={22} color={colors.ink} /> : null}
+      <View style={styles.rowBody}>
+        <Text style={styles.rowTitle} numberOfLines={2}>
+          {title}
+        </Text>
+        {sub ? <Text style={type.meta}>{sub}</Text> : null}
+      </View>
+      {right !== undefined ? right : onPress ? <Icon name="chevron-forward" size={18} color={colors.sub} /> : null}
+    </>
+  );
+  if (!onPress) return <View style={styles.row}>{body}</View>;
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel || [title, sub].filter(Boolean).join(', ')}
+    >
+      {body}
+    </Pressable>
+  );
+}
+
+export function Chip({ label, selected, onPress, icon, accessibilityLabel, accessibilityRole = 'button' }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && styles.pressed]}
+      accessibilityRole={accessibilityRole}
+      accessibilityState={accessibilityRole === 'switch' ? { checked: Boolean(selected) } : { selected: Boolean(selected) }}
+      accessibilityLabel={accessibilityLabel || label}
+    >
+      {icon ? <Icon name={icon} size={16} color={selected ? colors.onAccent : colors.ink} /> : null}
+      <Text style={[styles.chipText, selected && styles.chipTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** 작은 전환 버튼 — 보이는 높이 34, 터치 영역 60x48 */
+export function SegmentSwitch({ options, value, onChange }) {
+  return (
+    <View style={styles.seg}>
+      {options.map((option, index) => {
+        const on = option.id === value;
+        return (
+          <Pressable
+            key={option.id}
+            onPress={() => onChange(option.id)}
+            style={styles.segTouch}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={option.label}
+          >
+            <View
+              style={[
+                styles.segFace,
+                index === 0 && styles.segFirst,
+                index === options.length - 1 && styles.segLast,
+                on && styles.segFaceOn
+              ]}
+            >
+              <Text style={[styles.segText, on && styles.segTextOn]}>{option.label}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** 빈 화면: 한 문장과 버튼 하나 */
+export function EmptyState({ message, actionLabel, onAction }) {
+  return (
+    <View style={styles.emptyState}>
+      <Text style={styles.emptyMessage}>{message}</Text>
+      {actionLabel ? <Button label={actionLabel} onPress={onAction} /> : null}
+    </View>
+  );
+}
+
+/** 하단 고정 줄. 보조 동작은 왼쪽(children), 추가 버튼은 어느 화면에서나 오른쪽 */
+export function ActionBar({ children, addLabel, addIcon = 'add', onAdd }) {
+  return (
+    <View style={styles.actionBar}>
       {children}
+      {addLabel && onAdd ? (
+        <View style={styles.addSlot}>
+          <Button label={addLabel} icon={addIcon} onPress={onAdd} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -71,18 +216,26 @@ export function Empty({ message = '없음' }) {
   );
 }
 
-export function Button({ label, onPress, variant = 'primary', disabled, icon }) {
-  const primary = variant === 'primary';
+const BUTTON = {
+  primary: { box: 'btnPrimary', text: 'btnTextPrimary', color: colors.onAccent },
+  secondary: { box: 'btnSecondary', text: 'btnTextSecondary', color: colors.cobalt },
+  text: { box: 'btnPlain', text: 'btnTextSecondary', color: colors.cobalt },
+  danger: { box: 'btnDanger', text: 'btnTextDanger', color: colors.danger }
+};
+
+export function Button({ label, onPress, variant = 'primary', disabled, icon, accessibilityLabel }) {
+  const kind = BUTTON[variant === 'ghost' ? 'secondary' : variant] || BUTTON.primary;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={[styles.btn, primary ? styles.btnPrimary : styles.btnGhost, disabled && styles.btnDisabled]}
+      style={({ pressed }) => [styles.btn, styles[kind.box], pressed && styles.pressed, disabled && styles.btnDisabled]}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      accessibilityLabel={accessibilityLabel || label}
     >
-      {icon ? <Icon name={icon} size={18} color={primary ? 'white' : colors.ink} /> : null}
-      {label ? <Text style={[styles.btnText, primary ? styles.btnTextOn : styles.btnTextGhost]}>{label}</Text> : null}
+      {icon ? <Icon name={icon} size={20} color={disabled ? colors.sub : kind.color} /> : null}
+      {label ? <Text style={[styles.btnText, styles[kind.text], disabled && styles.btnTextDisabled]}>{label}</Text> : null}
     </Pressable>
   );
 }
@@ -90,64 +243,18 @@ export function Button({ label, onPress, variant = 'primary', disabled, icon }) 
 export function Field({ label, value, onChangeText, multiline, placeholder, ...rest }) {
   return (
     <View style={styles.field}>
-      {label ? <Text style={styles.fieldLabel}>{label}</Text> : null}
+      {label ? <Text style={type.caption}>{label}</Text> : null}
       <TextInput
         style={[styles.fieldInput, multiline && styles.fieldArea]}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={colors.faint}
+        placeholderTextColor={colors.sub}
         multiline={multiline}
         textAlignVertical={multiline ? 'top' : 'center'}
+        accessibilityLabel={label || placeholder}
         {...rest}
       />
-    </View>
-  );
-}
-
-export function TextTabs({ value, options, onChange }) {
-  return (
-    <View style={styles.textTabs}>
-      {options.map((option) => {
-        const on = option.id === value;
-        return (
-          <Pressable
-            key={option.id}
-            onPress={() => onChange(option.id)}
-            style={[styles.textTab, on && styles.textTabOn]}
-            hitSlop={6}
-          >
-            <Text style={[styles.textTabLabel, on && styles.textTabLabelOn]}>{option.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-/** 아이콘 + 라벨 세그먼트 (지도 허브 등) — option: { id, label, icon: [outline, filled] } */
-export function MenuIconTabs({ value, options, onChange }) {
-  return (
-    <View style={styles.textTabs}>
-      {options.map((option) => {
-        const on = option.id === value;
-        const [outline, filled] = option.icon || ['ellipse-outline', 'ellipse'];
-        const iconName = on ? filled : outline;
-        return (
-          <Pressable
-            key={option.id}
-            onPress={() => onChange(option.id)}
-            style={[styles.menuIconTab, on && styles.textTabOn]}
-            hitSlop={6}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={option.label}
-          >
-            <Icon name={iconName} size={18} color={on ? colors.ink : colors.muted} />
-            <Text style={[styles.textTabLabel, on && styles.textTabLabelOn]}>{option.label}</Text>
-          </Pressable>
-        );
-      })}
     </View>
   );
 }
@@ -156,304 +263,112 @@ export function Surface({ children, style, inset = true }) {
   return <View style={[styles.surface, inset && styles.surfaceInset, style]}>{children}</View>;
 }
 
-export function SectionLabel({ children }) {
-  return <Text style={styles.sectionLabel}>{children}</Text>;
-}
-
-export function ScreenHeader({ eyebrow, title, meta, right, children }) {
-  return (
-    <View style={styles.pageHead}>
-      <View style={styles.pageHeadRow}>
-        <View style={styles.pageHeadBody}>
-          {eyebrow ? <Text style={styles.pageEyebrow} numberOfLines={1}>{eyebrow}</Text> : null}
-          {title ? <Text style={styles.pageTitle} numberOfLines={2}>{title}</Text> : null}
-          {meta ? <Text style={styles.pageMeta} numberOfLines={2}>{meta}</Text> : null}
-        </View>
-        {right ? <View style={styles.pageHeadRight}>{right}</View> : null}
-      </View>
-      {children}
-    </View>
-  );
-}
-
-export function TripPageHead({ trip, trips, tripId, onSelectTrip, onEdit, offline }) {
-  if (!trip) {
-    return <ScreenHeader title="일정" meta="여행을 추가해 주세요" />;
-  }
-  const eyebrow = [countryLabels(trip.country), offline ? '오프라인' : null].filter(Boolean).join(' · ');
-  const meta = [trip.destination, formatRange(trip.startDate, trip.endDate)].filter(Boolean).join(' · ');
-  return (
-    <ScreenHeader
-      eyebrow={eyebrow}
-      title={trip.title}
-      meta={meta}
-      right={
-        onEdit ? (
-          <Pressable onPress={() => onEdit(trip)} style={styles.headIconBtn} accessibilityRole="button" accessibilityLabel="편집">
-            <Icon name="create-outline" size={18} color={colors.ink} />
-          </Pressable>
-        ) : null
-      }
-    >
-      <TripPicker trips={trips} tripId={tripId} onSelect={onSelectTrip} />
-    </ScreenHeader>
-  );
-}
-
-/** @deprecated use TripPageHead */
-export function ScheduleHeader({ trip, onEdit }) {
-  return <TripPageHead trip={trip} onEdit={onEdit} />;
-}
-
-export function TripPicker({ trips, tripId, onSelect }) {
-  if (!trips?.length) return null;
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.hGrow0} contentContainerStyle={styles.tripRow}>
-      {trips.map((item) => {
-        const on = item.id === tripId;
-        return (
-          <Pressable
-            key={item.id}
-            onPress={() => onSelect(item.id)}
-            style={[styles.tripChip, on && styles.tripChipOn]}
-            hitSlop={4}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-          >
-            <Text style={[styles.tripChipText, on && styles.tripChipTextOn]} numberOfLines={1}>
-              {shortTitle(item.title)}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
-  );
-}
-
-/** 지금 보고 있는 여행 표시 — 여행 선택은 홈에서만 한다 */
+/** 지금 보고 있는 여행 표시 — 여행 선택은 오늘 화면에서 한다 */
 export function TripLabel({ trip }) {
   if (!trip) return null;
   const range = formatRange(trip.startDate, trip.endDate);
   return (
-    <View style={styles.tripLabel}>
-      <Icon name="airplane-outline" size={14} color={colors.accent} />
-      <Text style={styles.tripLabelText} numberOfLines={1}>
-        {[trip.title, range].filter(Boolean).join(' · ')}
-      </Text>
-    </View>
+    <Text style={type.caption} numberOfLines={1}>
+      {[trip.title, range].filter(Boolean).join(' · ')}
+    </Text>
   );
-}
-
-export function DayStrip({ days, selectedId, onSelect }) {
-  if (!days?.length) return null;
-  return (
-    <View style={styles.dayStripWrap}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.hGrow0}
-        contentContainerStyle={styles.dayRow}
-      >
-        {days.map((day) => {
-          const on = day.id === selectedId;
-          return (
-            <Pressable
-              key={day.id}
-              onPress={() => onSelect(day.id)}
-              style={[styles.dayPill, on && styles.dayPillOn]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-            >
-              <Text style={[styles.dayNum, on && styles.dayNumOn]}>{day.dayIndex}</Text>
-              <Text style={[styles.dayWeek, on && styles.dayWeekOn]}>{formatWeek(day.date)}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-}
-
-export function IconCats({ options, value, onChange }) {
-  return (
-    <View style={styles.iconCats}>
-      {options.map((option) => {
-        const on = option.id === value;
-        return (
-          <Pressable
-            key={option.id}
-            onPress={() => onChange(option.id)}
-            style={[styles.iconCat, on && styles.iconCatOn]}
-            accessibilityRole="button"
-            accessibilityLabel={option.label}
-          >
-            <Icon name={option.icon} size={15} color={on ? colors.accentDark : colors.ink} />
-            {option.label ? (
-              <Text style={[styles.iconCatLabel, on && styles.iconCatLabelOn]} numberOfLines={1}>
-                {option.label}
-              </Text>
-            ) : null}
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-/** @deprecated use TextTabs */
-export function Segmented(props) {
-  return <TextTabs {...props} />;
-}
-
-/** @deprecated use ScheduleHeader */
-export function TripHero({ trip, onEdit }) {
-  return <ScheduleHeader trip={trip} onEdit={onEdit} />;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, minHeight: 0, backgroundColor: colors.bg },
-  screenInHub: { minHeight: 0 },
   gap: { gap: space.lg },
-  hGrow0: { flexGrow: 0 },
-  surface: {
-    backgroundColor: colors.card,
-    borderRadius: radius.card,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.line
+  actionBar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
+  addSlot: { marginLeft: 'auto' },
+  aboveFooter: { paddingBottom: space.lg },
+  footer: { borderTopWidth: 1, borderTopColor: colors.hair, paddingVertical: space.xs, backgroundColor: colors.bg },
+  pressed: { opacity: 0.6 },
+
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginLeft: -space.md },
+  backBtn: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  backTitle: { ...type.title, flex: 1 },
+
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: 60,
+    paddingVertical: space.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.hair
   },
-  surfaceInset: { padding: space.lg },
-  sectionLabel: {
-    ...type.section,
-    marginBottom: -space.xs
+  rowPressed: { backgroundColor: colors.soft },
+  rowBody: { flex: 1, gap: 2 },
+  rowTitle: { fontSize: 17, fontWeight: '600', color: colors.ink },
+
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: TOUCH,
+    minWidth: TOUCH,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.input,
+    backgroundColor: colors.soft
   },
-  empty: { alignItems: 'center', paddingVertical: space.xl },
+  chipOn: { backgroundColor: colors.cobalt },
+  chipText: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  chipTextOn: { color: colors.onAccent, fontWeight: '700' },
+
+  seg: { flexDirection: 'row' },
+  segTouch: { minWidth: 60, height: TOUCH, justifyContent: 'center' },
+  segFace: { height: 34, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md, backgroundColor: colors.soft },
+  segFirst: { borderTopLeftRadius: radius.input, borderBottomLeftRadius: radius.input },
+  segLast: { borderTopRightRadius: radius.input, borderBottomRightRadius: radius.input },
+  segFaceOn: { backgroundColor: colors.cobalt },
+  segText: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  segTextOn: { color: colors.onAccent, fontWeight: '700' },
+
+  emptyState: { gap: space.lg, paddingVertical: space.xl, alignItems: 'flex-start' },
+  emptyMessage: { ...type.body },
+  empty: { paddingVertical: space.xl },
+
   btn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    borderRadius: radius.control,
+    borderRadius: radius.button,
     paddingHorizontal: space.lg,
-    paddingVertical: 12,
-    minHeight: 48
+    paddingVertical: space.sm,
+    minHeight: TOUCH,
+    minWidth: TOUCH
   },
-  btnPrimary: { backgroundColor: colors.accent },
-  btnGhost: { backgroundColor: colors.surfaceMuted },
-  btnDisabled: { opacity: 0.45 },
-  btnText: { fontWeight: '700', fontSize: 15 },
-  btnTextOn: { color: 'white' },
-  btnTextGhost: { color: colors.ink },
+  btnPrimary: { backgroundColor: colors.cobalt, minHeight: 52 },
+  btnSecondary: { backgroundColor: colors.soft },
+  btnPlain: { paddingHorizontal: space.sm },
+  btnDanger: { backgroundColor: colors.dangerSoft },
+  // 흐리게 하지 않고 바탕을 빼서, 햇빛 아래에서도 글씨가 읽히게 한다
+  btnDisabled: { backgroundColor: colors.soft },
+  btnText: { fontSize: 15, fontWeight: '600' },
+  btnTextPrimary: { color: colors.onAccent, fontSize: 17, fontWeight: '700' },
+  btnTextSecondary: { color: colors.cobalt },
+  btnTextDanger: { color: colors.danger },
+  btnTextDisabled: { color: colors.sub },
+
   field: { gap: space.sm },
-  fieldLabel: { ...type.caption, textTransform: 'none', color: colors.muted },
   fieldInput: {
-    fontSize: 16,
+    minHeight: TOUCH,
+    fontSize: 17,
     color: colors.ink,
     paddingVertical: space.md,
     paddingHorizontal: space.md,
-    borderRadius: radius.control,
-    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.input,
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: 'transparent'
+    borderColor: colors.control
   },
   fieldArea: { minHeight: 120, textAlignVertical: 'top' },
-  textTabs: {
-    flexDirection: 'row',
-    gap: space.xs,
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
-    padding: 4
-  },
-  textTab: { flex: 1, paddingVertical: space.sm, borderRadius: radius.pill, alignItems: 'center' },
-  menuIconTab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: space.sm,
-    paddingHorizontal: space.sm,
-    borderRadius: radius.pill
-  },
-  textTabOn: { backgroundColor: colors.card, ...shadow.card },
-  textTabLabel: { fontSize: 14, fontWeight: '600', color: colors.muted },
-  textTabLabelOn: { color: colors.ink, fontWeight: '800' },
-  pageHead: { gap: space.md, marginBottom: space.xs },
-  pageHeadRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-  pageHeadBody: { flex: 1, gap: 6 },
-  pageHeadRight: { paddingTop: 2 },
-  pageEyebrow: { ...type.caption, color: colors.accent },
-  pageTitle: { ...type.title, fontSize: 27, lineHeight: 35 },
-  pageMeta: { ...type.meta },
-  headIconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadow.card
-  },
-  tripRow: { gap: space.sm, paddingRight: space.lg, marginTop: space.xs },
-  tripChip: {
-    paddingHorizontal: space.md,
-    paddingVertical: 10,
-    borderRadius: radius.pill,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-    maxWidth: 150
-  },
-  tripLabel: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', maxWidth: '100%', paddingHorizontal: space.md, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-  tripLabelText: { flexShrink: 1, fontSize: 12, fontWeight: '700', color: colors.accentDark },
-  tripChipOn: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-  tripChipText: { fontSize: 13, fontWeight: '700', color: colors.muted },
-  tripChipTextOn: { color: colors.accentDark },
-  dayStripWrap: {
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.card,
-    padding: 4,
-    marginHorizontal: -2
-  },
-  dayRow: { gap: 4, paddingVertical: 0 },
-  dayPill: {
-    alignItems: 'center',
-    minWidth: 48,
-    paddingVertical: 10,
-    paddingHorizontal: space.sm,
-    borderRadius: radius.control
-  },
-  dayPillOn: { backgroundColor: colors.card, borderBottomWidth: 3, borderBottomColor: colors.tram },
-  dayNum: { fontSize: 15, fontWeight: '700', color: colors.muted },
-  dayNumOn: { color: colors.navy, fontSize: 17 },
-  dayWeek: { fontSize: 10, color: colors.faint, marginTop: 2, fontWeight: '700' },
-  dayWeekOn: { color: colors.ink },
-  iconCats: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  iconCat: {
-    paddingHorizontal: space.md,
-    paddingVertical: 10,
-    borderRadius: radius.pill,
-    backgroundColor: colors.card,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: colors.lineHair
-  },
-  iconCatOn: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-  iconCatLabel: { fontSize: 12, fontWeight: '700', color: colors.muted },
-  iconCatLabelOn: { color: colors.accentDark },
-  leg: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    alignSelf: 'flex-start',
-    marginLeft: space.lg,
-    paddingVertical: 6,
-    paddingHorizontal: space.md,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted
-  },
-  legLabel: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  legLink: { fontSize: 12, fontWeight: '800', color: colors.accent }
+
+  surface: { backgroundColor: colors.bg, borderRadius: radius.block, overflow: 'hidden', borderWidth: 1, borderColor: colors.hair },
+  surfaceInset: { padding: space.lg },
+
+  leg: { flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'flex-start', minHeight: TOUCH, marginLeft: space.lg },
+  legLabel: { fontSize: 13, color: colors.sub },
+  legLink: { fontSize: 13, fontWeight: '700', color: colors.cobalt }
 });

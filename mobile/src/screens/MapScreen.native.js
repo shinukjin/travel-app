@@ -6,15 +6,13 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MapSheet from '../components/MapSheet';
 import { useMapExpand } from '../hooks/useMapExpand';
-import { colors } from '../theme';
+import { colors, radius, shadow } from '../theme';
 import { Icon } from '../ui';
 import { useGuide } from '../GuideContext';
 import { pickCurrentStop } from '../currentStop';
 import { MapEmptyHint } from '../components/MapEmptyHint';
 import { computeSnaps } from '../components/mapSheetSnap';
 import { Text } from '../Text';
-
-const PIN_RED = '#E5484D';
 
 /** 가늘고 작은 원형 핀 — 흰 테두리로 지도 위에서도 또렷하게 보인다 */
 function PinMarker({ id, coordinate, no, active, onPress }) {
@@ -48,7 +46,7 @@ export default function MapScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const controlTop = Math.max(insets.top, 8) + 8;
-  const { mode, setMapMode, toggleList, onSnapMode } = useMapExpand(navigation);
+  const { mode, toggleList, onSnapMode } = useMapExpand(navigation);
   const mapRef = useRef(null);
   // 홈에서 선택한 여행의 일정만 보여 준다
   const { days, tripId } = useGuide();
@@ -60,7 +58,6 @@ export default function MapScreen() {
   // 목록에서 고른 장소(지도 가운데로 이동 + 핀 강조). 정보 카드는 핀을 눌렀을 때만 뜬다
   const [focused, setFocused] = useState(null);
   const [atHere, setAtHere] = useState(false);
-  const mapFirst = mode === 'peek';
 
   // 여행이 바뀌면 오늘 날짜(없으면 1일차)로 맞춘다
   useEffect(() => {
@@ -238,6 +235,8 @@ export default function MapScreen() {
         initialRegion={initialRegion}
         showsUserLocation
         showsMyLocationButton={false}
+        // 돌리면 나오는 나침반이 상태 표시줄·왼쪽 버튼에 가리지 않게 (좌우를 같게 두어 가운데는 그대로)
+        mapPadding={{ top: controlTop, right: 64, bottom: 0, left: 64 }}
         scrollEnabled
         zoomEnabled
         rotateEnabled
@@ -260,29 +259,21 @@ export default function MapScreen() {
       <Pressable
         style={({ pressed }) => [styles.locate, { top: controlTop }, atHere && styles.locateOn, pressed && styles.pressed]}
         onPress={goHere}
-        android_ripple={{ color: colors.accentGlow, borderless: false }}
+        android_ripple={{ color: colors.soft, borderless: false }}
         accessibilityRole="button"
         accessibilityState={{ selected: atHere }}
         accessibilityLabel="내 위치로"
       >
-        <Icon name="locate" size={18} color={atHere ? 'white' : colors.ink} />
+        <Icon name="locate" size={18} color={atHere ? colors.onAccent : colors.ink} />
       </Pressable>
       <Pressable
-        style={({ pressed }) => [styles.locate, { top: controlTop + 48 }, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.locate, { top: controlTop + 56 }, pressed && styles.pressed]}
         onPress={goSchedule}
-        android_ripple={{ color: colors.accentGlow, borderless: false }}
+        android_ripple={{ color: colors.soft, borderless: false }}
         accessibilityRole="button"
         accessibilityLabel="일정 위치로"
       >
-        <Icon name="calendar-outline" size={16} color={colors.ink} />
-      </Pressable>
-      <Pressable
-        style={[styles.fab, { top: controlTop }]}
-        onPress={() => setMapMode(mapFirst ? 'half' : 'peek')}
-        accessibilityRole="button"
-        accessibilityLabel={mapFirst ? '목록' : '전체 지도'}
-      >
-        <Icon name={mapFirst ? 'list' : 'expand'} size={18} color={colors.ink} />
+        <Icon name="calendar-outline" size={18} color={colors.ink} />
       </Pressable>
       <MapSheet
         day={day}
@@ -315,16 +306,16 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 12,
     top: 16,
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: 'white',
+    width: 48,
+    height: 48,
+    borderRadius: radius.button,
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 4
+    ...shadow.float
   },
-  locateOn: { backgroundColor: colors.accent },
-  pressed: { transform: [{ scale: 0.92 }], backgroundColor: colors.accentSoft },
+  locateOn: { backgroundColor: colors.cobalt },
+  pressed: { backgroundColor: colors.soft },
   pinBox: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   pinBoxActive: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center' },
   pin: {
@@ -332,31 +323,15 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 15,
     borderBottomRightRadius: 0,
-    backgroundColor: PIN_RED,
+    backgroundColor: colors.pin,
     borderWidth: 2,
-    borderColor: 'white',
+    borderColor: colors.onAccent,
     alignItems: 'center',
     justifyContent: 'center',
     transform: [{ rotate: '45deg' }],
     elevation: 3
   },
   pinActive: { width: 38, height: 38, borderRadius: 19, borderBottomRightRadius: 0 },
-  pinText: { color: 'white', fontSize: 14, fontWeight: '800', includeFontPadding: false, transform: [{ rotate: '-45deg' }] },
-  pinTextActive: { fontSize: 16 },
-  fab: {
-    position: 'absolute',
-    top: 16,
-    right: 16,
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'white',
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4
-  }
+  pinText: { color: colors.onAccent, fontSize: 15, fontWeight: '700', includeFontPadding: false, transform: [{ rotate: '-45deg' }] },
+  pinTextActive: { fontSize: 17 }
 });

@@ -1,5 +1,5 @@
 <template>
-  <section>
+  <section v-if="loaded">
     <div class="page-head">
       <div>
         <p class="crumb">콘텐츠 / 바우처</p>
@@ -49,7 +49,10 @@
       </table>
     </div>
 
-    <div v-if="open" class="drawer-backdrop" @click="close"></div>
+    <Transition name="backdrop-fade">
+      <div v-if="open" class="drawer-backdrop" @click="close"></div>
+    </Transition>
+    <Transition name="drawer-slide">
     <aside v-if="open" class="drawer">
       <header>
         <h3>{{ form.id ? '바우처 수정' : '바우처 등록' }}</h3>
@@ -78,6 +81,7 @@
         </div>
       </form>
     </aside>
+    </Transition>
   </section>
 </template>
 
@@ -90,6 +94,7 @@ import TypeFilters from '../components/TypeFilters.vue';
 
 const trips = ref([]);
 const vouchers = ref([]);
+const loaded = ref(false);
 const query = ref('');
 const tripFilter = ref(0);
 const typeOptions = Object.entries(VOUCHER).map(([id, label]) => ({ id, label }));
@@ -131,9 +136,14 @@ function edit(voucher) {
 }
 
 async function load() {
-  trips.value = await api.trips.list();
-  if (!form.tripId && trips.value[0]) form.tripId = trips.value[0].id;
-  vouchers.value = await api.vouchers.list();
+  try {
+    const [tripList, voucherList] = await Promise.all([api.trips.list(), api.vouchers.list()]);
+    trips.value = tripList;
+    if (!form.tripId && trips.value[0]) form.tripId = trips.value[0].id;
+    vouchers.value = voucherList;
+  } finally {
+    loaded.value = true;
+  }
 }
 
 async function save() {

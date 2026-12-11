@@ -26,6 +26,8 @@ export function buildPortablePlan(trip, days, vouchers, phrases, packing, option
       dayIndex: day.dayIndex,
       date: day.date,
       title: day.title,
+      country: day.country || '',
+      city: day.city || '',
       items: (day.items || []).map((item, index) => ({
         sortOrder: item.sortOrder ?? index,
         startTime: item.startTime,
@@ -204,6 +206,11 @@ async function applySchedule(plan, tripId, mode, report) {
       continue;
     }
 
+    // 날짜의 나라·도시. 합치기에서는 내 값이 있으면 둔다
+    if (day.country && (mode !== 'merge' || !schedule.country)) {
+      await api.setDayLocation(schedule.id, { country: day.country, city: day.city || '' });
+    }
+
     const incoming = [];
     for (const row of day.items || []) {
       if (!row.place) continue;
@@ -340,6 +347,8 @@ async function importPortablePlanOffline(plan) {
     dayIndex: day.dayIndex,
     date: day.date,
     title: day.title || `${day.dayIndex}일차`,
+    country: day.country || '',
+    city: day.city || '',
     items: (day.items || []).map((item, i) => ({
       id: tripId * 100 - dIdx * 10 - i,
       sortOrder: item.sortOrder ?? i,

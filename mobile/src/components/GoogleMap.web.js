@@ -290,8 +290,8 @@ const styles = StyleSheet.create({
   zoomOn: { backgroundColor: colors.accent },
   zoomPressed: { transform: [{ scale: 0.92 }], backgroundColor: colors.accentSoft },
   zoomBtn: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: 14,
     backgroundColor: 'white',
     alignItems: 'center',

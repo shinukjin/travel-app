@@ -1,12 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../Text';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import NetInfo from '@react-native-community/netinfo';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors, formatDay, radius, space } from '../theme';
-import { Icon, Screen, shortTitle } from '../ui';
+import { EmptyCard, TicketCard } from '../components/TicketCard';
+import { HeadlineHeader } from '../components/HeadlineHeader';
+import { FanArt } from '../components/headerArt';
+import { colors, formatDay, radius, space, type } from '../theme';
+import { Button, Chip, Icon, Screen } from '../ui';
 import { storage } from '../storage';
 import { deleteMemo, syncPendingMemos } from '../sync';
 import { useGuide } from '../GuideContext';
@@ -86,7 +89,7 @@ export default function MemoScreen({ embed }) {
   async function submit() {
     if (!canSave) return;
     if (!trip) {
-      Alert.alert('여행이 없어요', '도구 → 설정에서 먼저 여행을 만들어 주세요.');
+      Alert.alert('여행이 없어요', '더보기 → 여행 관리·설정에서 먼저 여행을 만들어 주세요.');
       return;
     }
     setSaving(true);
@@ -147,113 +150,100 @@ export default function MemoScreen({ embed }) {
   }
 
   return (
-    <Screen scroll inHub={embed} contentStyle={styles.body}>
-      <View style={styles.composer}>
-        <View style={styles.composerHead}>
-          <Text style={styles.today}>{todayHeading()}</Text>
-          {trip ? (
-            <View style={styles.tripTag}>
-              <Text style={styles.tripTagText} numberOfLines={1}>
-                {shortTitle(trip.title)}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        <TextInput
-          style={[styles.editor, focused && styles.editorFocus]}
-          multiline
-          placeholder="지금 무슨 생각이 드나요? 오늘의 순간을 남겨 보세요"
-          placeholderTextColor={colors.faint}
-          value={content}
-          onChangeText={setContent}
-          onFocus={() => setFocused(true)}
-          textAlignVertical="top"
-        />
-        {photoUri ? (
-          <View style={styles.photoWrap}>
-            <Image source={{ uri: photoUri }} style={styles.photo} />
-            <Pressable style={styles.photoRemove} onPress={() => setPhotoUri(null)} accessibilityRole="button" accessibilityLabel="사진 제거">
-              <Icon name="close" size={14} color="white" />
-            </Pressable>
-          </View>
-        ) : null}
-        <View style={styles.bar}>
-          <Pressable onPress={pickPhoto} style={styles.chip} accessibilityRole="button" accessibilityLabel="사진 첨부">
-            <Icon name="image-outline" size={18} color={colors.ink} />
-            <Text style={styles.chipText}>사진</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setWithLocation((v) => !v)}
-            style={[styles.chip, withLocation && styles.chipOn]}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: withLocation }}
-            accessibilityLabel="현재 위치 함께 기록"
-          >
-            <Icon name={withLocation ? 'location' : 'location-outline'} size={18} color={withLocation ? colors.accent : colors.muted} />
-            <Text style={[styles.chipText, withLocation && styles.chipTextOn]}>위치</Text>
-          </Pressable>
-          <View style={styles.grow} />
-          <Pressable onPress={submit} disabled={!canSave} style={[styles.save, !canSave && styles.saveOff]} accessibilityRole="button" accessibilityLabel="저장">
-            {saving ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.saveText}>저장</Text>}
-          </Pressable>
-        </View>
-      </View>
+    <Screen scroll inHub={embed} tabBar={!embed} contentStyle={styles.body}>
+      <HeadlineHeader headline={memos.length ? `기록 ${memos.length}개를\n남겼어요` : '오늘의 순간을\n적어 보세요'} trip={trip}>
+        <FanArt icons={['image', 'location', 'create']} />
+      </HeadlineHeader>
 
-      <View style={styles.listHead}>
-        <Text style={styles.listTitle}>지난 기록</Text>
-        <Text style={styles.listCount}>
-          {memos.length ? `${memos.length}개` : ''}
-          {pendingCount ? ` · 동기화 대기 ${pendingCount}` : ''}
-        </Text>
-      </View>
+      <TicketCard
+        bottomTone="stub"
+        top={
+          <View style={styles.composer}>
+            <Text style={type.caption}>{todayHeading()}</Text>
+            <TextInput
+              style={[styles.editor, focused && styles.editorFocus]}
+              multiline
+              placeholder="오늘의 순간을 적어 보세요"
+              placeholderTextColor={colors.sub}
+              value={content}
+              onChangeText={setContent}
+              onFocus={() => setFocused(true)}
+              textAlignVertical="top"
+              accessibilityLabel="메모 내용"
+            />
+            {photoUri ? (
+              <View style={styles.photoWrap}>
+                <Image source={{ uri: photoUri }} style={styles.photo} />
+                <Pressable style={styles.photoRemove} onPress={() => setPhotoUri(null)} accessibilityRole="button" accessibilityLabel="사진 제거">
+                  <Icon name="close" size={20} color={colors.onAccent} />
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+        }
+        bottom={
+          <View style={styles.bar}>
+            <Chip label="사진" icon="image-outline" onPress={pickPhoto} accessibilityLabel="사진 첨부" />
+            <Chip
+              label="위치"
+              icon="location-outline"
+              selected={withLocation}
+              onPress={() => setWithLocation((v) => !v)}
+              accessibilityRole="switch"
+              accessibilityLabel="현재 위치 함께 기록"
+            />
+            <View style={styles.grow} />
+            <Button label={saving ? '저장 중…' : '저장'} onPress={submit} disabled={!canSave} />
+          </View>
+        }
+      />
+
+      {pendingCount ? <Text style={type.caption}>{`동기화 대기 ${pendingCount}건`}</Text> : null}
 
       {memos.length > 4 ? (
         <View style={styles.search}>
-          <Icon name="search" size={18} color={colors.faint} />
-          <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder="기록 검색" placeholderTextColor={colors.faint} />
+          <Icon name="search" size={18} color={colors.sub} />
+          <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder="기록 검색" placeholderTextColor={colors.sub} accessibilityLabel="기록 검색" />
           {query ? (
-            <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="검색어 지우기">
-              <Icon name="close-circle" size={18} color={colors.faint} />
+            <Pressable onPress={() => setQuery('')} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="검색어 지우기">
+              <Icon name="close-circle" size={20} color={colors.sub} />
             </Pressable>
           ) : null}
         </View>
       ) : null}
 
-      {!memos.length ? (
-        <View style={styles.emptyCard}>
-          <Icon name="create-outline" size={28} color={colors.accent} />
-          <Text style={styles.emptyTitle}>아직 남긴 기록이 없어요</Text>
-          <Text style={styles.emptyText}>위 입력창에 한 줄만 써도 날짜와 위치가 함께 저장돼요.</Text>
-        </View>
-      ) : null}
-      {memos.length && !filtered.length ? <Text style={styles.noResult}>검색 결과가 없어요.</Text> : null}
+      {!memos.length ? <EmptyCard icon="create-outline" title="아직 남긴 기록이 없어요" message="한 줄만 써도 날짜와 위치가 함께 저장돼요." /> : null}
+      {memos.length && !filtered.length ? <Text style={type.meta}>검색 결과가 없어요.</Text> : null}
 
       {groups.map(({ day, items }) => (
-        <View key={day} style={styles.dayBlock}>
-          <View style={styles.dayHead}>
-            <Text style={styles.dayLabel}>{formatDay(day)}</Text>
-            <Text style={styles.dayCount}>{items.length}</Text>
-          </View>
-          {items.map((memo) => (
-            <View key={memo.clientId} style={styles.entry}>
+        <TicketCard
+          key={day}
+          top={
+            <View style={styles.dayHead}>
+              <Text style={styles.dayLabel}>{formatDay(day)}</Text>
+              <Text style={type.caption}>{`${items.length}개`}</Text>
+            </View>
+          }
+          bottom={items.map((memo, index) => (
+            <View key={memo.clientId} style={[styles.entry, index > 0 && styles.entryNext]}>
               <View style={styles.entryTop}>
                 <Text style={styles.entryTime}>{prettyTime(memo.createdAt)}</Text>
-                {memo.lat != null ? <Icon name="location" size={12} color={colors.faint} /> : null}
+                {memo.lat != null ? <Icon name="location-outline" size={14} color={colors.sub} /> : null}
                 {memo.syncStatus === 'synced' ? null : (
                   <View style={styles.pending}>
                     <Text style={styles.pendingText}>대기</Text>
                   </View>
                 )}
                 <View style={styles.grow} />
-                <Pressable onPress={() => confirmDelete(memo)} hitSlop={10} accessibilityRole="button" accessibilityLabel="기록 삭제">
-                  <Icon name="trash-outline" size={18} color={colors.faint} />
+                <Pressable onPress={() => confirmDelete(memo)} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="기록 삭제">
+                  <Icon name="trash-outline" size={20} color={colors.sub} />
                 </Pressable>
               </View>
-              <Text style={styles.entryBody}>{memo.content}</Text>
+              <Text style={type.body}>{memo.content}</Text>
               {memo.photoUri ? <Image source={{ uri: memo.photoUri }} style={styles.entryPhoto} /> : null}
             </View>
           ))}
-        </View>
+        />
       ))}
     </Screen>
   );
@@ -262,42 +252,23 @@ export default function MemoScreen({ embed }) {
 const styles = StyleSheet.create({
   body: { gap: space.lg },
   grow: { flex: 1 },
-  composer: { gap: space.md, padding: space.lg, borderRadius: radius.sheet, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  composerHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  today: { fontSize: 15, fontWeight: '800', color: colors.ink },
-  tripTag: { maxWidth: '55%', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-  tripTagText: { fontSize: 12, fontWeight: '700', color: colors.accentDark },
-  editor: { minHeight: 96, padding: space.md, borderRadius: radius.control, backgroundColor: colors.surfaceMuted, fontSize: 17, lineHeight: 26, color: colors.ink },
+  composer: { gap: space.sm },
+  editor: { minHeight: 96, padding: space.md, borderRadius: radius.input, borderWidth: 1, borderColor: colors.control, fontSize: 17, lineHeight: 26, color: colors.ink },
   editorFocus: { minHeight: 150 },
-  photoWrap: { borderRadius: radius.control, overflow: 'hidden' },
-  photo: { width: '100%', height: 180, backgroundColor: colors.surfaceMuted },
-  photoRemove: { position: 'absolute', top: space.sm, right: space.sm, width: 28, height: 28, borderRadius: 14, backgroundColor: colors.overlay, alignItems: 'center', justifyContent: 'center' },
+  photoWrap: { borderRadius: radius.input, overflow: 'hidden' },
+  photo: { width: '100%', height: 180, backgroundColor: colors.soft },
+  photoRemove: { position: 'absolute', top: space.sm, right: space.sm, width: 48, height: 48, borderRadius: 24, backgroundColor: colors.overlay, alignItems: 'center', justifyContent: 'center' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, height: 40, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
-  chipOn: { backgroundColor: colors.accentSoft },
-  chipText: { fontSize: 13, fontWeight: '700', color: colors.ink },
-  chipTextOn: { color: colors.accentDark },
-  save: { minWidth: 72, height: 40, paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  saveOff: { backgroundColor: colors.faint, opacity: 0.6 },
-  saveText: { fontSize: 14, fontWeight: '800', color: '#fff' },
-  listHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  listTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, letterSpacing: -0.3 },
-  listCount: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, height: 44, borderRadius: radius.control, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  searchInput: { flex: 1, fontSize: 15, color: colors.ink, paddingVertical: 0 },
-  emptyCard: { alignItems: 'center', gap: space.sm, padding: space.xl, borderRadius: radius.sheet, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  emptyTitle: { fontSize: 17, fontWeight: '800', color: colors.ink },
-  emptyText: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 20 },
-  noResult: { textAlign: 'center', color: colors.muted, fontSize: 14, paddingVertical: space.lg },
-  dayBlock: { gap: space.sm },
-  dayHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  dayLabel: { fontSize: 14, fontWeight: '800', color: colors.accent },
-  dayCount: { fontSize: 12, fontWeight: '700', color: colors.faint },
-  entry: { gap: 6, padding: space.lg, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  entryTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  entryTime: { fontSize: 12, fontWeight: '700', color: colors.muted, fontVariant: ['tabular-nums'] },
-  pending: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.tramSoft },
-  pendingText: { fontSize: 10, fontWeight: '800', color: '#8A5A00' },
-  entryBody: { fontSize: 16, lineHeight: 24, color: colors.ink },
-  entryPhoto: { width: '100%', height: 200, borderRadius: radius.control, backgroundColor: colors.surfaceMuted, marginTop: 4 }
+  dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.md, minHeight: 48, borderRadius: radius.input, borderWidth: 1, borderColor: colors.control },
+  searchInput: { flex: 1, alignSelf: 'stretch', minHeight: 48, fontSize: 17, color: colors.ink },
+  iconBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  dayLabel: { fontSize: 17, fontWeight: '700', color: colors.ink },
+  entry: { gap: space.xs },
+  entryNext: { paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colors.hair },
+  entryTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  entryTime: { fontSize: 13, fontWeight: '600', color: colors.sub, fontVariant: ['tabular-nums'] },
+  pending: { paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.next },
+  pendingText: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  entryPhoto: { width: '100%', height: 200, borderRadius: radius.input, backgroundColor: colors.soft, marginTop: space.xs }
 });

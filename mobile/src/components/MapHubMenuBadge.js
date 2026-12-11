@@ -29,7 +29,7 @@ export function MapHubMenuBadge({ section, onSectionChange }) {
               accessibilityState={{ selected: on }}
               accessibilityLabel={opt.label}
             >
-              <Icon name={on ? opt.icon[1] : opt.icon[0]} size={16} color={on ? colors.accentDark : colors.muted} />
+              <Icon name={on ? opt.icon[1] : opt.icon[0]} size={16} color={on ? colors.onAccent : colors.ink} />
               <Text style={[styles.label, on && styles.labelOn]}>{opt.label}</Text>
             </Pressable>
           );
@@ -43,23 +43,21 @@ const styles = StyleSheet.create({
   anchor: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 40, elevation: 40 },
   switch: {
     flexDirection: 'row',
-    padding: 4,
-    gap: 2,
-    backgroundColor: colors.card,
+    backgroundColor: colors.bg,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.control,
     ...shadow.float
   },
   seg: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
+    minHeight: 48,
+    paddingHorizontal: space.md,
     borderRadius: radius.pill
   },
-  segOn: { backgroundColor: colors.accentSoft },
-  label: { fontSize: 13, fontWeight: '700', color: colors.muted },
-  labelOn: { color: colors.accentDark }
+  segOn: { backgroundColor: colors.cobalt },
+  label: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  labelOn: { color: colors.onAccent, fontWeight: '700' }
 });

@@ -1,34 +1,58 @@
-/** 아줄레주 + 리스본 트램 — 타일 화이트 / 잉크 네이비 / 코발트 / 트램 옐로(유일한 강조) */
+/**
+ * 색·글자·간격 토큰. 화면 코드에는 색 값을 직접 쓰지 않고 여기 값만 쓴다.
+ * 햇빛 아래에서 읽히도록 글씨 조합은 4.5:1 이상 (test/theme.test.mjs 가 검사).
+ */
+const palette = {
+  ink: '#16263C',
+  sub: '#4F5F76',
+  bg: '#FFFFFF',
+  cobalt: '#1C4DA8',
+  soft: '#EEF2FA',
+  /** 다음·지금 일정에만 */
+  next: '#FFE29A',
+  danger: '#B3261E',
+  dangerSoft: '#FCEDEB',
+  success: '#1E6B4F',
+  /** 입력칸 테두리 */
+  control: '#75849A',
+  /** 로고의 노랑 — 티켓의 뜯는 쪽·비행기 */
+  ticket: '#F2B33D',
+  /** 선택한 날짜 낱장의 바탕 */
+  ticketSoft: '#FFF7DB',
+  /** 길찾기 아이콘 */
+  route: '#D9480F',
+  /** 구분선·타임라인 (장식 — 뜻을 이것만으로 전하지 않는다) */
+  hair: '#E3E8EF',
+  rail: '#C3CCDA'
+};
+
 export const colors = {
-  bg: '#F7F9FB',
-  bgTop: '#EEF3F8',
-  card: '#FFFFFF',
-  surface: '#FFFFFF',
-  surfaceMuted: '#E9EFF5',
-  surfaceTint: '#F0F5FA',
-  ink: '#10263F',
-  muted: '#5B6B7F',
-  faint: '#93A1B2',
-  accent: '#1F4FA3',
-  accentDark: '#173D82',
-  accentSoft: '#DFE8F6',
-  accentGlow: 'rgba(31, 79, 163, 0.14)',
-  navy: '#10263F',
-  tram: '#F2B33D',
-  tramSoft: '#FCEFD2',
-  /** 트램 옐로 위에 올리는 글씨 — 남색 대신 짙은 호박색 (대비 약 7:1) */
-  tramInk: '#4A3300',
-  forest: '#2F8F6B',
-  forestSoft: '#D9F0E6',
-  /** 연한 민트 배경 위 글씨 — 대비 약 7:1 */
-  forestInk: '#1B5B43',
-  sand: '#F1F5F9',
-  line: '#DCE4EC',
-  lineHair: 'rgba(16, 38, 63, 0.08)',
+  ...palette,
+  onAccent: '#FFFFFF',
+  overlay: 'rgba(22, 38, 60, 0.5)',
   map: '#E0EEF8',
-  overlay: 'rgba(16, 38, 63, 0.5)',
-  danger: '#C0392B',
-  tabBar: '#FFFFFF'
+  /** 시작 화면 바탕 — app.json 의 splash 색과 같아야 한다 */
+  splash: '#10263F',
+  /** 어두운 바탕의 보조 글씨 */
+  onDarkSub: 'rgba(255, 255, 255, 0.72)',
+  /** 일정 지도 핀 */
+  pin: '#E5484D',
+  /** 사진 크게 보기(어두운 바탕) 위의 버튼 */
+  onDarkSoft: 'rgba(255, 255, 255, 0.16)',
+  // 옛 이름 — 새 값의 별칭. 참조가 없어지면 지운다.
+  card: palette.bg,
+  surfaceMuted: palette.soft,
+  surfaceTint: palette.soft,
+  accentSoft: palette.soft,
+  forestSoft: palette.soft,
+  muted: palette.sub,
+  faint: palette.sub,
+  accent: palette.cobalt,
+  accentDark: palette.cobalt,
+  line: palette.hair,
+  forest: palette.success,
+  forestInk: palette.success,
+  tramSoft: palette.next
 };
 
 export const space = {
@@ -40,63 +64,56 @@ export const space = {
   xxl: 32
 };
 
-/** 위계: 컨트롤 < 카드 < 시트 */
+/** 목록 줄 0 / 입력·칩 12 / 버튼 14 / 다음 일정 블록 16 / 바텀시트 20 */
 export const radius = {
-  sm: 10,
-  control: 12,
-  card: 16,
+  input: 12,
+  button: 14,
+  block: 16,
   sheet: 20,
-  pill: 999
+  pill: 999,
+  // 옛 이름
+  control: 12,
+  card: 16
 };
 
+/** 글자 크기 6단계, 굵기 400 / 600 / 700 */
 export const type = {
-  title: { fontSize: 30, fontWeight: '800', letterSpacing: -0.8, color: colors.ink },
-  section: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2, color: colors.ink },
-  body: { fontSize: 16, fontWeight: '400', color: colors.ink, lineHeight: 24 },
-  meta: { fontSize: 13, fontWeight: '500', color: colors.muted, lineHeight: 18 },
-  caption: { fontSize: 12, fontWeight: '700', color: colors.muted, letterSpacing: 0 }
+  caption: { fontSize: 13, fontWeight: '600', color: palette.sub, lineHeight: 18 },
+  meta: { fontSize: 15, fontWeight: '400', color: palette.sub, lineHeight: 21 },
+  body: { fontSize: 17, fontWeight: '400', color: palette.ink, lineHeight: 25 },
+  section: { fontSize: 20, fontWeight: '700', color: palette.ink, lineHeight: 27, letterSpacing: -0.3 },
+  title: { fontSize: 26, fontWeight: '700', color: palette.ink, lineHeight: 33, letterSpacing: -0.5 },
+  big: { fontSize: 34, fontWeight: '700', color: palette.ink, lineHeight: 41, letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
+  /** 회화 "크게 보기" 처럼 상대에게 보여 주는 글씨에만 */
+  showcase: { fontSize: 44, fontWeight: '700', lineHeight: 56, letterSpacing: -0.5 }
 };
 
 export const TAB_BAR_BASE = 64;
 export const TAB_BAR_FLOAT = 0;
+/** 터치 영역 최소 크기 */
+export const TOUCH = 48;
 
-export function contentPad(bottomInset = 0, topInset = 0, gutter = 20) {
+export function contentPad(bottomInset = 0, topInset = 0, gutter = 20, tabBar = true) {
   const paddingTop = topInset > 0 ? topInset + space.sm : space.lg;
   return {
     paddingHorizontal: gutter,
     paddingTop,
-    paddingBottom: TAB_BAR_BASE + bottomInset + TAB_BAR_FLOAT + space.xl
+    paddingBottom: (tabBar ? TAB_BAR_BASE + TAB_BAR_FLOAT : 0) + bottomInset + space.xl
   };
 }
 
-/** @deprecated use contentPad(insets.bottom) via Screen */
-export const screenPad = contentPad(0);
-
+/** 그림자는 지도 위에 뜨는 것과 바텀시트·대화상자에만 쓴다 */
 export const shadow = {
-  card: {
-    shadowColor: '#10263F',
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1
-  },
   float: {
-    shadowColor: '#10263F',
+    shadowColor: palette.ink,
     shadowOpacity: 0.16,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
     elevation: 6
-  },
-  tab: {
-    shadowColor: '#10263F',
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: -2 },
-    elevation: 8
   }
 };
 
-/** 하단 고정(도킹) 탭바 — 떠 있는 알약 대신 헤어라인으로 구분 */
+/** 하단 고정(도킹) 탭바 — 헤어라인으로 구분 */
 export function tabBarStyleForInset(bottomInset = 0, sideInset = 0) {
   return {
     position: 'absolute',
@@ -104,17 +121,13 @@ export function tabBarStyleForInset(bottomInset = 0, sideInset = 0) {
     right: 0,
     bottom: 0,
     height: TAB_BAR_BASE + bottomInset,
-    backgroundColor: colors.tabBar,
+    backgroundColor: colors.bg,
     borderTopWidth: 1,
-    borderTopColor: colors.line,
-    paddingTop: 6,
-    paddingBottom: bottomInset > 0 ? bottomInset : 6,
-    paddingHorizontal: Math.min(sideInset, 8),
-    ...shadow.tab
+    borderTopColor: colors.hair,
+    paddingBottom: bottomInset,
+    paddingHorizontal: Math.min(sideInset, 8)
   };
 }
-
-export const tabBarStyle = tabBarStyleForInset(0);
 
 /** 지도 등 — 하단 탭 완전 숨김 (웹 tablist 잔상 방지) */
 export const hiddenTabBarStyle = {
@@ -126,11 +139,12 @@ export const hiddenTabBarStyle = {
   pointerEvents: 'none'
 };
 
+/** 분류는 아이콘과 이름으로 구분한다 (색 타일을 쓰지 않는다) */
 export const categoryMeta = {
-  FOOD: { label: '맛집', icon: 'restaurant', color: '#C2410C', soft: '#FCE8D8' },
-  SIGHT: { label: '관광', icon: 'camera', color: '#1F4FA3', soft: '#DFE8F6' },
-  STAY: { label: '숙소', icon: 'bed', color: '#6B4FA3', soft: '#E9E3F5' },
-  TRANSIT: { label: '교통', icon: 'airplane', color: '#0F7C7C', soft: '#D5EEEE' }
+  FOOD: { label: '맛집', icon: 'restaurant-outline', color: palette.sub, soft: palette.soft },
+  SIGHT: { label: '관광', icon: 'camera-outline', color: palette.sub, soft: palette.soft },
+  STAY: { label: '숙소', icon: 'bed-outline', color: palette.sub, soft: palette.soft },
+  TRANSIT: { label: '교통', icon: 'airplane-outline', color: palette.sub, soft: palette.soft }
 };
 
 export const voucherMeta = {
@@ -148,7 +162,7 @@ export const packingMeta = {
   OTHER: { label: '기타', icon: 'cube' }
 };
 
-export { countryFlag, countryLabel, countryLabels, parseCountries } from './countries';
+export { countryFlag, countryLabel, countryLabels, parseCountries } from './countries.js';
 
 export function formatRange(start, end) {
   if (!start || !end) return '';

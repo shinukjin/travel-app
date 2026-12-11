@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
-import { colors } from '../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { belowChips } from './mapSheetSnap';
+import { colors, radius, shadow } from '../theme';
 import { Icon } from '../ui';
 
 export default function ExploreMap({ center, places, selectedId, onSelectPlace, compact, inset = 0, onSearchHere }) {
   const mapRef = useRef(null);
+  const safe = useSafeAreaInsets();
   const regionRef = useRef(null); // 지금 보고 있는 지도 영역
   const frameRef = useRef(640);
   const markers = useMemo(
@@ -68,6 +71,8 @@ export default function ExploreMap({ center, places, selectedId, onSelectPlace, 
         style={styles.map}
         initialRegion={region}
         showsUserLocation
+        // 나침반이 상태 표시줄·분류 칩·왼쪽 버튼에 가리지 않게
+        mapPadding={{ top: inset ? belowChips(safe.top) : 0, right: 64, bottom: 0, left: 64 }}
         onRegionChangeComplete={(r) => {
           regionRef.current = r;
         }}
@@ -75,7 +80,7 @@ export default function ExploreMap({ center, places, selectedId, onSelectPlace, 
         {center ? (
           <Marker
             coordinate={{ latitude: center.lat, longitude: center.lng }}
-            pinColor={colors.forest}
+            pinColor={colors.success}
             title={center.label || '기준'}
           />
         ) : null}
@@ -93,7 +98,7 @@ export default function ExploreMap({ center, places, selectedId, onSelectPlace, 
       </MapView>
       {onSearchHere ? (
         <Pressable
-          style={({ pressed }) => [styles.hereBtn, { top: inset ? 128 : 16 }, pressed && styles.herePressed]}
+          style={({ pressed }) => [styles.hereBtn, { top: inset ? belowChips(safe.top) : 16 }, pressed && styles.herePressed]}
           onPress={searchHere}
           accessibilityRole="button"
           accessibilityLabel="이 지역 주변 검색"
@@ -112,17 +117,13 @@ const styles = StyleSheet.create({
   hereBtn: {
     position: 'absolute',
     left: 12,
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: 'white',
+    width: 48,
+    height: 48,
+    borderRadius: radius.button,
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 }
+    ...shadow.float
   },
-  herePressed: { transform: [{ scale: 0.92 }], backgroundColor: colors.accentSoft }
+  herePressed: { backgroundColor: colors.soft }
 });

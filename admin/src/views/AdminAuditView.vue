@@ -1,12 +1,8 @@
 <template>
   <section>
     <div class="page-head">
-      <div>
-        <p class="crumb">관리자</p>
-        <h2>운영 기록</h2>
-        <p class="lead">운영자가 한 작업(정지·삭제·권한 변경·관광지 등록 등)이 자동으로 남습니다. 지울 수 없는 기록이에요.</p>
-      </div>
-      <button type="button" class="ghost" :disabled="loading" @click="load">새로고침</button>
+      <span class="muted">운영자 작업 이력 자동 기록 (정지·삭제·권한 변경·관광지 등록 등, 삭제 불가)</span>
+      <button type="button" class="ghost sm" :disabled="loading" @click="load">새로고침</button>
     </div>
 
     <p v-if="error" class="login-error">{{ error }}</p>

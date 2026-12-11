@@ -4,15 +4,11 @@
   <div v-else class="shell">
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-mark">HG</span>
-        <div>
-          <strong>Honeymoon Guide</strong>
-          <span>운영 콘솔</span>
-        </div>
+        <strong>Honeymoon</strong>
+        <span class="brand-sub">Admin</span>
       </div>
 
-      <p class="nav-group">운영</p>
-      <nav>
+      <nav class="nav-list">
         <RouterLink to="/" active-class="" exact-active-class="router-link-active">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
           운영 대시보드
@@ -35,8 +31,9 @@
         </RouterLink>
       </nav>
 
-      <p class="nav-group">콘텐츠</p>
-      <nav>
+      <div class="nav-sep"></div>
+
+      <nav class="nav-list">
         <RouterLink to="/catalog">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.2"/></svg>
           관광지 관리
@@ -44,8 +41,8 @@
       </nav>
 
       <div class="sidebar-foot">
-        <span class="env">{{ isLocal ? 'LOCAL' : 'LIVE' }}</span>
-        <span>Supabase</span>
+        <span class="sys-dot"></span>
+        <span>{{ isLocal ? 'LOCAL' : 'LIVE' }} · Supabase</span>
       </div>
     </aside>
 
@@ -54,7 +51,6 @@
         <div class="topbar-title">{{ route.meta.title || '운영 콘솔' }}</div>
         <div class="topbar-user">
           <span class="badge ev-admin">운영자</span>
-          <span class="topbar-meta">{{ session?.user?.email }}</span>
           <RouterLink class="btn ghost sm" to="/password">비밀번호 변경</RouterLink>
           <button type="button" class="ghost sm" @click="logout">로그아웃</button>
         </div>
@@ -68,7 +64,7 @@
 
 <script setup>
 import { useRoute, useRouter } from 'vue-router';
-import { session, signOut } from './auth';
+import { signOut } from './auth';
 
 const route = useRoute();
 const router = useRouter();

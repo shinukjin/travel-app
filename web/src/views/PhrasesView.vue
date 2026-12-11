@@ -1,5 +1,5 @@
 <template>
-  <section>
+  <section v-if="loaded">
     <div class="page-head">
       <div>
         <p class="crumb">콘텐츠 / 회화</p>
@@ -51,7 +51,10 @@
       </table>
     </div>
 
-    <div v-if="open" class="drawer-backdrop" @click="close"></div>
+    <Transition name="backdrop-fade">
+      <div v-if="open" class="drawer-backdrop" @click="close"></div>
+    </Transition>
+    <Transition name="drawer-slide">
     <aside v-if="open" class="drawer">
       <header>
         <h3>{{ form.id ? '회화 수정' : '회화 등록' }}</h3>
@@ -79,6 +82,7 @@
         </div>
       </form>
     </aside>
+    </Transition>
   </section>
 </template>
 
@@ -91,6 +95,7 @@ import TypeFilters from '../components/TypeFilters.vue';
 
 const trips = ref([]);
 const phrases = ref([]);
+const loaded = ref(false);
 const query = ref('');
 const tripFilter = ref(0);
 const localeOptions = computed(() => {
@@ -138,9 +143,14 @@ function edit(phrase) {
 }
 
 async function load() {
-  trips.value = await api.trips.list();
-  if (!form.tripId && trips.value[0]) form.tripId = trips.value[0].id;
-  phrases.value = await api.phrases.list();
+  try {
+    const [tripList, phraseList] = await Promise.all([api.trips.list(), api.phrases.list()]);
+    trips.value = tripList;
+    if (!form.tripId && trips.value[0]) form.tripId = trips.value[0].id;
+    phrases.value = phraseList;
+  } finally {
+    loaded.value = true;
+  }
 }
 
 async function save() {

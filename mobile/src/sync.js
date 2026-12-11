@@ -1,5 +1,12 @@
 import { api } from './api';
+import { createExpenseStore } from './expenses';
 import { storage } from './storage';
+
+export const expenseStore = createExpenseStore({
+  load: storage.getExpenses,
+  persist: storage.setExpenses,
+  remote: { list: api.expenses, save: api.saveExpense, remove: api.deleteExpense }
+});
 
 export async function refreshGuideCache() {
   const trips = await api.trips();
@@ -27,6 +34,8 @@ export async function clearGuideCache() {
   await storage.setVouchers({});
   await storage.setPhrases({});
   await storage.setPacking({});
+  // 아직 서버에 못 올린 지출은 지우지 않는다
+  await expenseStore.dropSynced();
   return { trips: [], schedules: {}, vouchers: {}, phrases: {}, packing: {} };
 }
 

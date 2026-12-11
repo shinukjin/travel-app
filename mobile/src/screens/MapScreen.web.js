@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MapEmptyHint } from '../components/MapEmptyHint';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useGuide } from '../GuideContext';
 import { pickCurrentStop } from '../currentStop';
@@ -9,18 +9,16 @@ import { computeSnaps } from '../components/mapSheetSnap';
 import GoogleMap from '../components/GoogleMap.web';
 import { useMapExpand } from '../hooks/useMapExpand';
 import { colors } from '../theme';
-import { Icon } from '../ui';
 
 export default function MapScreen() {
   const navigation = useNavigation();
-  const { mode, setMapMode, toggleList, onSnapMode } = useMapExpand(navigation);
+  const { mode, toggleList, onSnapMode } = useMapExpand(navigation);
   // 홈에서 선택한 여행의 일정만 보여 준다
   const { days, tripId } = useGuide();
   const [dayIndex, setDayIndex] = useState(0);
   const [fitNonce, setFitNonce] = useState(0);
   const [frameHeight, setFrameHeight] = useState(0);
   const [selected, setSelected] = useState(null);
-  const mapFirst = mode === 'peek';
 
   // 여행이 바뀌면 오늘 날짜(없으면 1일차)로 맞춘다
   useEffect(() => {
@@ -76,14 +74,6 @@ export default function MapScreen() {
         inset={covered}
       />
       {!markers.length ? <MapEmptyHint key={day?.id || 'none'} noSchedule={!days.length} /> : null}
-      <Pressable
-        style={styles.fab}
-        onPress={() => setMapMode(mapFirst ? 'half' : 'peek')}
-        accessibilityRole="button"
-        accessibilityLabel={mapFirst ? '목록' : '전체 지도'}
-      >
-        <Icon name={mapFirst ? 'list' : 'expand'} size={18} color={colors.ink} />
-      </Pressable>
       <MapSheet
         day={day}
         days={days}
@@ -103,20 +93,5 @@ export default function MapScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.map },
-  fab: {
-    position: 'absolute',
-    top: 16,
-    right: 16,
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'white',
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 }
-  }
+  page: { flex: 1, backgroundColor: colors.map }
 });

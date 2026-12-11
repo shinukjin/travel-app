@@ -1,18 +1,17 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../Text';
-import { Ionicons } from '@expo/vector-icons';
 import { useLayout } from '../layout';
 import { MAIN_TAB_ICONS } from '../tabNav';
 import { colors, tabBarStyleForInset } from '../theme';
+import { Icon } from '../ui';
 
-const TAB_MIN_WIDTH = 64;
-
-function TabButton({ route, index, focused, descriptors, navigation, distribute }) {
+function TabButton({ route, focused, descriptors, navigation }) {
   const { options } = descriptors[route.key];
   const label = options.tabBarLabel ?? options.title ?? route.name;
+  const text = typeof label === 'string' ? label : route.name;
   const pair = MAIN_TAB_ICONS[route.name] || ['ellipse-outline', 'ellipse'];
-  // 선택 안 된 탭도 흰 배경에서 충분히 읽히도록 faint 대신 muted
-  const color = focused ? colors.accent : colors.muted;
+  // 선택은 색·채움 아이콘·굵기 세 가지로 구분한다
+  const color = focused ? colors.cobalt : colors.sub;
 
   const onPress = () => {
     const event = navigation.emit({
@@ -28,16 +27,14 @@ function TabButton({ route, index, focused, descriptors, navigation, distribute 
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.tab, distribute && styles.tabDistribute, !distribute && { minWidth: TAB_MIN_WIDTH }]}
+      style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
       accessibilityRole="tab"
       accessibilityState={{ selected: focused }}
-      accessibilityLabel={typeof label === 'string' ? label : route.name}
+      accessibilityLabel={text}
     >
-      <View style={[styles.iconPill, focused && styles.iconPillOn]}>
-        <Ionicons name={focused ? pair[1] : pair[0]} size={22} color={color} />
-      </View>
-      <Text style={[styles.label, { color }]} numberOfLines={1}>
-        {typeof label === 'string' ? label : route.name}
+      <Icon name={focused ? pair[1] : pair[0]} size={24} color={color} />
+      <Text style={[styles.label, focused && styles.labelOn, { color }]} numberOfLines={1}>
+        {text}
       </Text>
     </Pressable>
   );
@@ -46,64 +43,28 @@ function TabButton({ route, index, focused, descriptors, navigation, distribute 
 export function AppTabBar({ state, descriptors, navigation, insets }) {
   const layout = useLayout();
   const barStyle = tabBarStyleForInset(insets.bottom, layout.tabSideInset);
-  const distribute = layout.distributeTabs;
-
-  const tabs = state.routes.map((route, index) => (
-    <TabButton
-      key={route.key}
-      route={route}
-      index={index}
-      focused={state.index === index}
-      descriptors={descriptors}
-      navigation={navigation}
-      distribute={distribute}
-    />
-  ));
 
   return (
-    <View style={[styles.wrap, barStyle]}>
-      {distribute ? (
-        <View style={styles.row}>{tabs}</View>
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scrollContent}
-          bounces={false}
-        >
-          {tabs}
-        </ScrollView>
-      )}
+    <View style={barStyle}>
+      <View style={styles.row}>
+        {state.routes.map((route, index) => (
+          <TabButton
+            key={route.key}
+            route={route}
+            focused={state.index === index}
+            descriptors={descriptors}
+            navigation={navigation}
+          />
+        ))}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    borderTopWidth: 0,
-    elevation: 0
-  },
-  row: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-evenly'
-  },
-  scrollContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexGrow: 1,
-    paddingHorizontal: 4
-  },
-  tab: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-    gap: 3
-  },
-  iconPill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  iconPillOn: { backgroundColor: colors.accentSoft },
-  tabDistribute: { flex: 1 },
-  label: { fontSize: 12, fontWeight: '700' }
+  row: { flex: 1, flexDirection: 'row', alignItems: 'stretch' },
+  tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  pressed: { opacity: 0.6 },
+  label: { fontSize: 13, fontWeight: '600' },
+  labelOn: { fontWeight: '700' }
 });

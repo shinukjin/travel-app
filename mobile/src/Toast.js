@@ -46,7 +46,7 @@ export function ToastProvider({ children }) {
             accessibilityRole="alert"
             accessibilityLiveRegion="polite"
           >
-            <Icon name={error ? 'alert-circle' : 'checkmark-circle'} size={18} color={error ? colors.danger : colors.forest} />
+            <Icon name={error ? 'alert-circle' : 'checkmark-circle'} size={18} color={error ? colors.danger : colors.success} />
             <Text style={[styles.text, error && styles.textError]}>{toast.message}</Text>
           </Animated.View>
         </View>
@@ -69,10 +69,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: space.lg,
     borderRadius: radius.pill,
-    backgroundColor: colors.forestSoft,
+    backgroundColor: colors.soft,
     ...shadow.float
   },
-  toastError: { backgroundColor: '#FDE8E8' },
-  text: { flexShrink: 1, fontSize: 14, fontWeight: '700', color: colors.forestInk },
+  toastError: { backgroundColor: colors.dangerSoft },
+  text: { flexShrink: 1, fontSize: 15, fontWeight: '700', color: colors.success },
   textError: { color: colors.danger }
 });

@@ -29,3 +29,5 @@ Thumbs.db
 *.xapk
 *.aab
 mobile/.expo-web-check/
+
+.claude/

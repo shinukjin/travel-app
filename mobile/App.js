@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Linking, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from './src/Text';
-import { NavigationContainer, DefaultTheme, useNavigation } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, createNavigationContainerRef, useNavigation } from '@react-navigation/native';
+import { ExitGuard } from './src/components/ExitGuard';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -19,15 +20,24 @@ import ChangePasswordScreen from './src/screens/ChangePasswordScreen';
 import { GuideProvider } from './src/GuideContext';
 import { ToastProvider } from './src/Toast';
 import { LayoutProvider } from './src/layout';
-import HomeScreen from './src/screens/HomeScreen';
-import TravelHubScreen from './src/screens/TravelHubScreen';
+import TodayScreen from './src/screens/TodayScreen';
 import MapHubScreen from './src/screens/MapHubScreen';
-import RecordHubScreen from './src/screens/RecordHubScreen';
-import ToolsHubScreen from './src/screens/ToolsHubScreen';
+import VoucherScreen from './src/screens/VoucherScreen';
+import PhraseScreen from './src/screens/PhraseScreen';
+import MoreScreen from './src/screens/MoreScreen';
+import ExchangeScreen from './src/screens/ExchangeScreen';
+import EmergencyScreen from './src/screens/EmergencyScreen';
+import RecordScreen from './src/screens/RecordScreen';
+import PackingScreen from './src/screens/PackingScreen';
+import SharePlanScreen from './src/screens/SharePlanScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
+import ExpenseScreen from './src/screens/ExpenseScreen';
+import { STACK_ROUTES, TAB_ROUTES } from './src/tools';
 import { AppTabBar } from './src/components/AppTabBar';
 import PlaceInfoScreen from './src/screens/PlaceInfoScreen';
 import { colors } from './src/theme';
 
+const navigationRef = createNavigationContainerRef();
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
@@ -36,10 +46,10 @@ const navTheme = {
   colors: {
     ...DefaultTheme.colors,
     background: colors.bg,
-    card: colors.card,
+    card: colors.bg,
     text: colors.ink,
-    border: colors.line,
-    primary: colors.accent
+    border: colors.hair,
+    primary: colors.cobalt
   }
 };
 
@@ -56,11 +66,11 @@ function MainTabs() {
       }}
       tabBar={(props) => <AppTabBar {...props} insets={insets} />}
     >
-      <Tab.Screen name="홈" component={HomeScreen} />
-      <Tab.Screen name="여행" component={TravelHubScreen} />
-      <Tab.Screen name="지도" component={MapHubScreen} />
-      <Tab.Screen name="기록" component={RecordHubScreen} />
-      <Tab.Screen name="도구" component={ToolsHubScreen} />
+      <Tab.Screen name={TAB_ROUTES.today} component={TodayScreen} />
+      <Tab.Screen name={TAB_ROUTES.map} component={MapHubScreen} />
+      <Tab.Screen name={TAB_ROUTES.voucher} component={VoucherScreen} />
+      <Tab.Screen name={TAB_ROUTES.phrase} component={PhraseScreen} />
+      <Tab.Screen name={TAB_ROUTES.more} component={MoreScreen} />
     </Tab.Navigator>
   );
 }
@@ -69,8 +79,15 @@ function RootNav() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       <Stack.Screen name="Tabs" component={MainTabs} />
-      <Stack.Screen name="장소" component={PlaceInfoScreen} />
-      <Stack.Screen name="공유 가져오기" component={ImportShareScreen} />
+      <Stack.Screen name={STACK_ROUTES.place} component={PlaceInfoScreen} />
+      <Stack.Screen name={STACK_ROUTES.importShare} component={ImportShareScreen} />
+      <Stack.Screen name={STACK_ROUTES.exchange} component={ExchangeScreen} />
+      <Stack.Screen name={STACK_ROUTES.emergency} component={EmergencyScreen} />
+      <Stack.Screen name={STACK_ROUTES.record} component={RecordScreen} />
+      <Stack.Screen name={STACK_ROUTES.packing} component={PackingScreen} />
+      <Stack.Screen name={STACK_ROUTES.expense} component={ExpenseScreen} />
+      <Stack.Screen name={STACK_ROUTES.share} component={SharePlanScreen} />
+      <Stack.Screen name={STACK_ROUTES.settings} component={SettingsScreen} />
     </Stack.Navigator>
   );
 }
@@ -131,7 +148,8 @@ function AuthGate() {
 
 function AppNavigation() {
   return (
-    <NavigationContainer theme={navTheme}>
+    <NavigationContainer ref={navigationRef} theme={navTheme}>
+      <ExitGuard navigationRef={navigationRef} />
       <LayoutProvider>
         <AuthProvider>
           <ToastProvider>
@@ -159,8 +177,8 @@ function WebShell({ children }) {
     const style = document.createElement('style');
     style.setAttribute('data-honeymoon-preview', 'true');
     style.textContent = fullBleed
-      ? 'html,body,#root{height:100%;margin:0;background:#F7F9FB;} [role="tablist"]{position:absolute!important;border-top:none!important;background:transparent!important;box-shadow:none!important;}'
-      : 'html,body,#root{height:100%;margin:0;background:#10263F;overflow:hidden;} [role="tablist"]{position:absolute!important;border-top:none!important;background:transparent!important;box-shadow:none!important;}';
+      ? `html,body,#root{height:100%;margin:0;background:${colors.bg};} [role="tablist"]{position:absolute!important;border-top:none!important;background:transparent!important;box-shadow:none!important;}`
+      : `html,body,#root{height:100%;margin:0;background:${colors.ink};overflow:hidden;} [role="tablist"]{position:absolute!important;border-top:none!important;background:transparent!important;box-shadow:none!important;}`;
     document.head.appendChild(style);
     const fit = () => {
       if (window.innerWidth >= WEB_PREVIEW_MAX_WIDTH) return;
@@ -231,18 +249,18 @@ const styles = StyleSheet.create({
   fullBleed: { flex: 1, backgroundColor: colors.bg },
   stage: {
     flex: 1,
-    backgroundColor: '#111111',
+    backgroundColor: colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 8
   },
-  caption: { color: '#888', fontSize: 12, marginBottom: 8 },
+  caption: { color: colors.onDarkSub, fontSize: 13, marginBottom: 8 },
   phone: {
-    backgroundColor: '#000',
+    backgroundColor: colors.ink,
     borderRadius: 36,
     overflow: 'hidden',
     borderWidth: 3,
-    borderColor: '#222'
+    borderColor: colors.control
   },
   statusBar: {
     height: 32,
@@ -252,9 +270,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     borderBottomWidth: 1,
-    borderBottomColor: colors.line
+    borderBottomColor: colors.hair
   },
-  statusText: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  statusText: { fontSize: 13, fontWeight: '700', color: colors.ink },
   screen: { flex: 1, overflow: 'hidden' },
-  homeBar: { height: 20, backgroundColor: '#FFFFFF' }
+  homeBar: { height: 20, backgroundColor: colors.bg }
 });

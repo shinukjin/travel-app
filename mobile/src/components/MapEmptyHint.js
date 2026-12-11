@@ -25,9 +25,9 @@ export function MapEmptyHint({ noSchedule }) {
   return (
     <View style={styles.wrap} pointerEvents="none">
       <Animated.View style={[styles.card, { opacity }]}>
-        <Icon name="location-outline" size={20} color={colors.accent} />
+        <Icon name="location-outline" size={20} color={colors.cobalt} />
         <Text style={styles.title}>{noSchedule ? '등록된 일정이 없어요' : '이 날은 지도에 표시할 장소가 없어요'}</Text>
-        <Text style={styles.sub}>여행 탭의 일정에서 장소를 추가하면 여기에 핀으로 나타나요</Text>
+        <Text style={styles.sub}>일정 화면에서 장소를 추가하면 여기에 핀으로 나타나요</Text>
       </Animated.View>
     </View>
   );
@@ -35,7 +35,7 @@ export function MapEmptyHint({ noSchedule }) {
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, top: '22%', alignItems: 'center', paddingHorizontal: space.xl },
-  card: { alignItems: 'center', gap: 4, paddingVertical: space.md, paddingHorizontal: space.lg, borderRadius: radius.card, backgroundColor: 'rgba(255,255,255,0.94)', ...shadow.float },
-  title: { fontSize: 14, fontWeight: '800', color: colors.ink, textAlign: 'center' },
-  sub: { fontSize: 12, color: colors.muted, textAlign: 'center', lineHeight: 17 }
+  card: { alignItems: 'center', gap: 4, paddingVertical: space.md, paddingHorizontal: space.lg, borderRadius: radius.block, backgroundColor: colors.bg, ...shadow.float },
+  title: { fontSize: 15, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  sub: { fontSize: 13, color: colors.sub, textAlign: 'center', lineHeight: 18 }
 });

@@ -1,48 +1,18 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Text } from '../Text';
-import { useNavigation } from '@react-navigation/native';
-import { colors, radius, shadow, space, type } from '../theme';
-import { Icon, Screen } from '../ui';
+import { type } from '../theme';
+import { BackHeader, Screen } from '../ui';
 
-export function StackPage({ title, children, contentStyle, embed }) {
-  const navigation = useNavigation();
-  if (embed) {
-    return (
-      <Screen scroll inHub contentStyle={contentStyle}>
-        {children}
-      </Screen>
-    );
-  }
+/** 제목이 있는 화면. back=true 는 Stack 화면(뒤로 버튼, 탭바 없음), back=false 는 탭 화면. */
+export function StackPage({ title, children, contentStyle, back = true, footer, scrollRef }) {
   return (
-    <Screen scroll contentStyle={contentStyle}>
-      <View style={styles.head}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="뒤로"
-          hitSlop={8}
-        >
-          <Icon name="chevron-back" size={22} color={colors.ink} />
-        </Pressable>
-        {title ? <Text style={styles.title}>{title}</Text> : null}
-      </View>
+    <Screen scroll tabBar={!back} contentStyle={contentStyle} footer={footer} scrollRef={scrollRef}>
+      {back ? <BackHeader title={title} /> : title ? <Text style={styles.title}>{title}</Text> : null}
       {children}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { gap: space.sm, marginBottom: space.md },
-  backBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-    ...shadow.card
-  },
-  title: { ...type.title, fontSize: 28, lineHeight: 34 }
+  title: { ...type.title }
 });

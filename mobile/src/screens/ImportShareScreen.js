@@ -8,8 +8,8 @@ import { api } from '../api';
 import { APPLY_MODES, PLAN_KIND, PLAN_PARTS, applyPlan, planCounts, reportText } from '../planTransfer';
 import { expiryText } from '../shareLink';
 import { countryLabels } from '../countries';
-import { colors, formatRange, radius, space } from '../theme';
-import { Icon } from '../ui';
+import { colors, formatRange, radius, space, type } from '../theme';
+import { Button, Icon } from '../ui';
 
 /** 웹에서는 Alert 버튼이 동작하지 않아 window.confirm 을 쓴다 */
 function confirmAction(title, message, onOk, okLabel) {
@@ -101,7 +101,7 @@ export default function ImportShareScreen() {
     return (
       <StackPage title="공유받은 일정" contentStyle={styles.body}>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.accent} />
+          <ActivityIndicator color={colors.cobalt} />
           <Text style={styles.muted}>공유받은 일정을 불러오는 중…</Text>
         </View>
       </StackPage>
@@ -115,9 +115,7 @@ export default function ImportShareScreen() {
           <Icon name="alert-circle-outline" size={28} color={colors.danger} />
           <Text style={styles.errorTitle}>일정을 열 수 없어요</Text>
           <Text style={styles.errorText}>{state.error}</Text>
-          <Pressable onPress={() => navigation.goBack()} style={styles.ghost} accessibilityRole="button">
-            <Text style={styles.ghostText}>돌아가기</Text>
-          </Pressable>
+          <Button label="돌아가기" variant="secondary" onPress={() => navigation.goBack()} />
         </View>
       </StackPage>
     );
@@ -127,12 +125,10 @@ export default function ImportShareScreen() {
     return (
       <StackPage title="공유받은 일정" contentStyle={styles.body}>
         <View style={styles.doneCard}>
-          <Icon name="checkmark-circle" size={32} color={colors.forest} />
+          <Icon name="checkmark-circle" size={32} color={colors.success} />
           <Text style={styles.doneTitle}>적용했어요</Text>
           <Text style={styles.doneText}>{result.text}</Text>
-          <Pressable onPress={() => navigation.goBack()} style={styles.primary} accessibilityRole="button">
-            <Text style={styles.primaryText}>확인</Text>
-          </Pressable>
+          <Button label="확인" onPress={() => navigation.goBack()} />
         </View>
       </StackPage>
     );
@@ -159,21 +155,23 @@ export default function ImportShareScreen() {
               key={p.id}
               disabled={!count}
               onPress={() => setParts((cur) => ({ ...cur, [p.id]: !cur[p.id] }))}
-              style={[styles.toggle, i < PLAN_PARTS.length - 1 && styles.toggleLine, !count && styles.dim]}
+              style={[styles.toggle, i < PLAN_PARTS.length - 1 && styles.toggleLine]}
               accessibilityRole="switch"
               accessibilityState={{ checked: Boolean(parts[p.id]), disabled: !count }}
             >
               <View style={styles.flex1}>
-                <Text style={styles.toggleLabel}>{p.label}</Text>
+                <Text style={[styles.toggleLabel, !count && styles.off]}>{p.label}</Text>
                 <Text style={styles.toggleHint}>{count ? `${count}${p.unit}` : '들어 있지 않아요'}</Text>
               </View>
               <Switch
+                accessibilityLabel={p.label}
                 value={Boolean(parts[p.id])}
                 disabled={!count}
                 onValueChange={(v) => setParts((cur) => ({ ...cur, [p.id]: v }))}
-                trackColor={{ false: colors.line, true: colors.accent }}
-                thumbColor="#fff"
-                ios_backgroundColor={colors.line}
+                trackColor={{ false: colors.control, true: colors.cobalt }}
+                thumbColor={colors.onAccent}
+                activeThumbColor={colors.onAccent}
+                ios_backgroundColor={colors.control}
               />
             </Pressable>
           );
@@ -190,13 +188,13 @@ export default function ImportShareScreen() {
               key={m.id}
               disabled={disabled}
               onPress={() => setMode(m.id)}
-              style={[styles.mode, on && styles.modeOn, disabled && styles.dim]}
+              style={[styles.mode, on && styles.modeOn]}
               accessibilityRole="radio"
               accessibilityState={{ selected: on, disabled }}
             >
               <View style={[styles.radio, on && styles.radioOn]}>{on ? <View style={styles.radioDot} /> : null}</View>
               <View style={styles.flex1}>
-                <Text style={[styles.modeLabel, on && styles.modeLabelOn]}>{m.label}</Text>
+                <Text style={[styles.modeLabel, on && styles.modeLabelOn, disabled && styles.off]}>{m.label}</Text>
                 <Text style={styles.modeHint}>{m.hint}</Text>
               </View>
             </Pressable>
@@ -226,7 +224,7 @@ export default function ImportShareScreen() {
                       {formatRange(t.startDate, t.endDate)}
                     </Text>
                   </View>
-                  {on ? <Icon name="checkmark-circle" size={20} color={colors.accent} /> : null}
+                  {on ? <Icon name="checkmark-circle" size={22} color={colors.cobalt} /> : null}
                 </Pressable>
               );
             })}
@@ -238,14 +236,17 @@ export default function ImportShareScreen() {
       <Pressable
         onPress={onApply}
         disabled={!canApply}
-        style={[styles.primary, mode === 'replace' && styles.primaryDanger, !canApply && styles.disabled]}
+        style={[styles.primary, mode === 'replace' && styles.primaryDanger, !canApply && styles.primaryOff]}
         accessibilityRole="button"
+        accessibilityState={{ disabled: !canApply }}
       >
-        {applying ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>{mode === 'replace' ? '덮어쓰기' : mode === 'merge' ? '합치기' : '새 여행으로 추가'}</Text>}
+        {applying ? (
+          <ActivityIndicator color={colors.cobalt} />
+        ) : (
+          <Text style={[styles.primaryText, !canApply && styles.primaryTextOff]}>{mode === 'replace' ? '덮어쓰기' : mode === 'merge' ? '합치기' : '새 여행으로 추가'}</Text>
+        )}
       </Pressable>
-      <Pressable onPress={() => navigation.goBack()} style={styles.ghost} accessibilityRole="button">
-        <Text style={styles.ghostText}>적용하지 않고 닫기</Text>
-      </Pressable>
+      <Button label="적용하지 않고 닫기" variant="text" onPress={() => navigation.goBack()} />
     </StackPage>
   );
 }
@@ -254,40 +255,40 @@ const styles = StyleSheet.create({
   body: { gap: space.md },
   flex1: { flex: 1 },
   center: { alignItems: 'center', gap: space.md, paddingVertical: space.xxl },
-  muted: { fontSize: 14, color: colors.muted },
-  dim: { opacity: 0.45 },
-  disabled: { opacity: 0.45 },
-  summary: { gap: 4, padding: space.lg, borderRadius: radius.sheet, backgroundColor: colors.accentSoft },
-  summaryTitle: { fontSize: 22, fontWeight: '800', color: colors.ink, letterSpacing: -0.5 },
-  summaryMeta: { fontSize: 13, color: colors.muted },
-  summaryExpire: { fontSize: 12, fontWeight: '700', color: colors.accentDark, marginTop: space.xs },
-  sectionTitle: { fontSize: 16, fontWeight: '800', color: colors.ink, letterSpacing: -0.3, marginTop: space.sm },
-  group: { borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12, paddingHorizontal: space.lg },
-  toggleLine: { borderBottomWidth: 1, borderBottomColor: colors.line },
-  toggleLabel: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  toggleHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  muted: { ...type.meta },
+  /** 고를 수 없는 줄 — 이유 문구는 읽혀야 해서 흐리게 하지 않는다 */
+  off: { color: colors.sub },
+  summary: { gap: 4, padding: space.lg, borderRadius: radius.block, backgroundColor: colors.soft },
+  summaryTitle: { ...type.section },
+  summaryMeta: { ...type.caption },
+  summaryExpire: { fontSize: 13, fontWeight: '700', color: colors.cobalt, marginTop: space.xs },
+  sectionTitle: { ...type.section, marginTop: space.sm },
+  group: { borderTopWidth: 1, borderTopColor: colors.hair, borderBottomWidth: 1, borderBottomColor: colors.hair },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm },
+  toggleLine: { borderBottomWidth: 1, borderBottomColor: colors.hair },
+  toggleLabel: { fontSize: 17, fontWeight: '600', color: colors.ink },
+  toggleHint: { ...type.caption, marginTop: 2 },
   modes: { gap: space.sm },
-  mode: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
-  modeOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  modeLabel: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  modeLabelOn: { color: colors.accentDark },
-  modeHint: { fontSize: 12, color: colors.muted, marginTop: 2, lineHeight: 17 },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center' },
-  radioOn: { borderColor: colors.accent },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
-  tripRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12, paddingHorizontal: space.lg },
-  tripRowOn: { backgroundColor: colors.accentSoft },
-  warn: { fontSize: 13, fontWeight: '600', color: colors.danger },
-  primary: { height: 54, borderRadius: radius.control, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
+  mode: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, padding: space.md, borderRadius: radius.input, borderWidth: 1, borderColor: colors.control },
+  modeOn: { borderColor: colors.cobalt, backgroundColor: colors.soft },
+  modeLabel: { fontSize: 17, fontWeight: '600', color: colors.ink },
+  modeLabelOn: { color: colors.cobalt },
+  modeHint: { ...type.caption, marginTop: 2 },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.control, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: colors.cobalt },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.cobalt },
+  tripRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm },
+  tripRowOn: { backgroundColor: colors.soft },
+  warn: { fontSize: 13, fontWeight: '700', color: colors.danger },
+  primary: { minHeight: 52, borderRadius: radius.button, backgroundColor: colors.cobalt, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
   primaryDanger: { backgroundColor: colors.danger },
-  primaryText: { fontSize: 16, fontWeight: '800', color: '#fff' },
-  ghost: { height: 46, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
-  ghostText: { fontSize: 14, fontWeight: '700', color: colors.muted },
-  errorCard: { alignItems: 'center', gap: space.sm, padding: space.xl, borderRadius: radius.sheet, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  errorTitle: { fontSize: 18, fontWeight: '800', color: colors.ink },
-  errorText: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 20 },
-  doneCard: { alignItems: 'center', gap: space.sm, padding: space.xl, borderRadius: radius.sheet, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  doneTitle: { fontSize: 20, fontWeight: '800', color: colors.ink },
-  doneText: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 21 }
+  primaryOff: { backgroundColor: colors.soft },
+  primaryText: { fontSize: 17, fontWeight: '700', color: colors.onAccent },
+  primaryTextOff: { color: colors.sub },
+  errorCard: { gap: space.md, paddingVertical: space.lg },
+  errorTitle: { ...type.section },
+  errorText: { ...type.body },
+  doneCard: { gap: space.md, paddingVertical: space.lg },
+  doneTitle: { ...type.section },
+  doneText: { ...type.body }
 });
